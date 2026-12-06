@@ -20,7 +20,7 @@ uvicorn app.main:app --reload --port 8000
 
 - Swagger UI: http://localhost:8000/docs (try every route here)
 - If a data file is missing on startup, it is created with sample data. To rebuild all files: `python scripts/seed_data.py --reset`
-- Tests: `pytest`. They use a temporary copy of the data and never touch `data/`.
+- Tests: `pytest`. They use a temporary copy of the data and never touch `data/`. End-to-end tests (UI + API + live agents) are in [../e2e](../e2e/); results in [TEST_REPORT.md](../TEST_REPORT.md). See "End-to-end tests" below.
 
 ## Structure
 
@@ -123,6 +123,8 @@ Managing Agent ──┬─► Order Agent   tools: get_order, list_my_orders, f
 
 - **Team:** an AutoGen `Swarm` (autogen-agentchat 0.7.5) with three `AssistantAgent`s on OpenAI, defined in [app/agents/team.py](app/agents/team.py).
 - **Routing:** every message starts at the Managing Agent. It either answers small talk itself, or hands off by calling `transfer_to_order_agent` or `transfer_to_support_agent`. The specialist calls its tools and writes the reply. If a request belongs to the other specialist, the specialist hands it over. The run stops at the first text reply.
+- **Off-topic and follow-ups:** questions unrelated to shopping ("what's the capital of France?") are declined by the Managing Agent and never reach the FAQ knowledge base. Short follow-ups that ask for an action ("remove it", "cancel it") go back to the specialist of the previous turn.
+- **Changes only through tools:** the Order Agent must call the tool for every cart or order change in that turn, resolves "it" from the conversation, and never says something was added, removed, cancelled or deleted unless a tool call succeeded. The Managing Agent never claims an action itself.
 - **Tools:** the tools in [app/agents/tools.py](app/agents/tools.py) call the same services as the REST routes. For example, `add_to_cart` appends to `cart.xlsx` exactly like `POST /api/cart/items`.
 - **Order questions:** with an order ID the Order Agent calls `get_order`; without one it calls `find_orders`, which searches `orders.xlsx` by product, description, carrier, tracking number or payment method, filtered by order and payment status ("my headphones order", "orders on the way", "payment problems"). It answers from the row: status, ETA, product description, payment method and status, carrier and tracking number.
 - **UI cards:** [app/agents/runner.py](app/agents/runner.py) turns tool results into the UI's cards (order, cart, FAQ, escalation). It fills `agent` and `tool`, which the UI uses for its "Behind the reply" trace. It also adds `route` (which agents took part) and `engine`.
@@ -164,8 +166,28 @@ data/faqs/*.md ──embed──► ChromaDB (data/vector_db) ◄── search_f
   - `faq`: answered from a match; nothing is saved.
   - `general_knowledge`: a general shopping answer with no invented NovaShop facts; it is appended to `learned_faq.md` and embedded, so the next customer gets it from the vector store. Equivalent questions aren't saved twice.
   - `unknown`: it needs a store fact the agent doesn't have; nothing is saved and the escalation form is shown.
+  - `off_topic`: not about shopping or the store at all; nothing is saved and the agent says what it can help with.
 - **In the UI:** the chat shows a "Retrieved from the knowledge base · N% match" card (with "Learned from chat" for learned answers) or a "New answer added to the FAQ knowledge base" card, and the "Behind the reply" panel shows the RAG step. The FAQ page lists learned answers first and shows the index stats.
 - Delete a wrong learned answer with `DELETE /api/faqs/{id}` (or edit `learned_faq.md`). `python scripts/seed_data.py --reset` restores the sample FAQs and removes learned ones.
+
+## End-to-end tests
+
+The Playwright suite in [../e2e](../e2e/) tests this API end to end: 51 API cases (every route, 422 / 404 / 409, CORS) and 33 agent cases that send real messages to `POST /api/chat` on OpenAI, plus 32 UI cases. Each case checks the agent route, the tool, the cards, and the rows in `orders.xlsx`, `cart.xlsx` and `escalations.xlsx` read straight from disk. Results: [TEST_REPORT.md](../TEST_REPORT.md).
+
+How it runs this backend (see `e2e/playwright.config.ts`):
+
+- `python scripts/seed_data.py --reset`, then `uvicorn app.main:app --port 8100`, with `DATA_DIR=e2e/.data`, so `data/` and a server on port 8000 are not touched.
+- `CHAT_ENGINE=agents` (the keyword fallback never answers silently), `CORS_ORIGINS=http://localhost:3100` (the test UI), and empty `GMAIL_USER` / `GMAIL_APP_PASSWORD`, so tickets are stored as `queued` and no email is sent.
+- Before every test the suite runs `seed_data.py --reset` with the same `DATA_DIR`; the running server picks up the files on the next request. The `OPENAI_API_KEY` comes from `backend/.env`.
+
+Defects the suite found in the agents, now fixed (details in the report):
+
+| ID | Defect | Fix |
+|---|---|---|
+| DEF-01 | An off-topic question was saved to the FAQ knowledge base as a learned answer | Managing Agent declines off-topic questions; `record_answer` has an `off_topic` basis that is never saved; unit test `test_off_topic_answer_is_not_saved` |
+| DEF-02 | After "add a yoga mat", "remove it again" could get "removed" in the reply with no tool call, leaving the row in `cart.xlsx` | Prompt rules in [app/agents/team.py](app/agents/team.py): every change through a tool in that turn, follow-ups go to the previous specialist, no claimed actions without a tool; 12/12 correct when re-measured |
+
+Run it from the repo root: `cd e2e && npm install && npx playwright install chromium && npx playwright test` (`--project=api` for the API cases only: no chat-model calls, only embeddings for the FAQ searches; the UI build still starts, because Playwright starts every configured server). A full run makes about 45 chat calls and takes about 8 minutes.
 
 ## Gmail escalation
 
