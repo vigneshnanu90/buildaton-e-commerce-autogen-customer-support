@@ -154,6 +154,15 @@ class XlsxStore:
                 if name not in wb.sheetnames:
                     _add_sheet(wb, name, headers)
                     tx.dirty = True
+                    continue
+                ws = wb[name]
+                present = [c.value for c in ws[1] if c.value is not None]
+                for h in headers:  # tolerate a workbook from an older schema: add new columns at the end
+                    if h not in present:
+                        cell = ws.cell(row=1, column=len(present) + 1, value=h)
+                        cell.font = Font(bold=True)
+                        present.append(h)
+                        tx.dirty = True
             yield tx
             if tx.dirty:
                 self._save(wb)

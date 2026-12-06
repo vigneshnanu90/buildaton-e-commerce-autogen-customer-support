@@ -15,7 +15,7 @@ from app.config import get_settings
 from app.errors import ConflictError, NotFoundError, StoreUnavailableError
 from app.schemas.escalations import EscalationRequest
 from app.schemas.faqs import FaqCategory, FaqCreate
-from app.schemas.orders import Order, OrderCreate, OrderUpdate
+from app.schemas.orders import Order, OrderCreate, OrderStatus, OrderUpdate, PaymentStatus
 from app.services import cart_service, catalog_service, escalation_service, faq_service, orders_service
 from app.services.orders_service import AFTER_SHIPPING_ADDRESS, AFTER_SHIPPING_CANCEL
 from app.utils import relative_day
@@ -35,8 +35,16 @@ def _order_view(order: Order) -> dict:
     else:
         data["customer_cannot"] = ["change the shipping address", "change the quantity", "cancel the order"]
         data["customer_can"] = (
-            ["start a return within 30 days of delivery", "ask for an exchange"] if order.status == "delivered"
+            (["nothing more: it was returned and refunded"] if order.payment_status == "refunded"
+             else ["start a return within 30 days of delivery", "ask for an exchange"]) if order.status == "delivered"
             else [f"for a new address: {AFTER_SHIPPING_ADDRESS}", f"instead of cancelling: {AFTER_SHIPPING_CANCEL}"])
+    data["payment_note"] = {
+        "pending": "Not paid yet (cash on delivery is paid to the courier at delivery).",
+        "failed": "The payment failed, so the order is on hold until it is paid. Offer to connect them with support.",
+        "refunded": "The payment was refunded to the original payment method.",
+    }.get(order.payment_status or "")
+    if not order.tracking_number:
+        data["tracking_note"] = "No tracking number yet: it is added when the order ships."
     return data
 
 
@@ -85,6 +93,17 @@ def list_my_orders() -> str:
     return _run(lambda: orders_service.list_orders(_customer_email()))
 
 
+def find_orders(query: str = "", status: list[OrderStatus] | None = None,
+                payment_status: list[PaymentStatus] | None = None) -> str:
+    """Search the signed-in customer's orders in the orders workbook when they don't give an order ID:
+    by product ("my headphones order"), product description, tracking number, carrier or payment method,
+    and/or filter by one or more order statuses or payment statuses. Examples: on the way = status
+    ["shipped", "out_for_delivery"]; not paid yet = payment_status ["pending", "failed"]; payment
+    problem = ["failed", "pending"]; open orders = ["placed", "processing", "shipped", "out_for_delivery"].
+    Returns matching orders (with product description, payment and tracking details), best match first."""
+    return _run(lambda: orders_service.search_orders(_customer_email(), query, status, payment_status))
+
+
 def place_order(product: str, quantity: int = 1, shipping_address: str | None = None) -> str:
     """Place a new order for a product (product ID like P-3001, or its name). Only when the customer clearly asks to buy."""
     return _run(lambda: orders_service.create_order(OrderCreate(
@@ -100,6 +119,17 @@ def update_shipping_address(order_id: str, address: str) -> str:
 def cancel_order(order_id: str) -> str:
     """Cancel an order. Only possible before it ships; after that the customer must start a return."""
     return _run(lambda: orders_service.cancel_order(order_id))
+
+
+def delete_order(order_id: str) -> str:
+    """Delete an order record from the order history (removes its rows from the orders workbook).
+    Only when the customer explicitly asks to remove or delete the order; to stop an order, use cancel_order."""
+    def action():
+        order = orders_service.delete_order(order_id)
+        return {"deleted": True, "order_id": order.order_id, "product_name": order.product_name,
+                "status_before": order.status,
+                "note": "The record is gone from the order history. It does not cancel, refund or stop a delivery."}
+    return _run(action)
 
 
 # ---- Order Agent: cart (append) -------------------------------------------------------------
@@ -215,13 +245,14 @@ def escalate_to_human(subject: str, message: str, order_id: str | None = None) -
         subject=subject, message=message, order_id=order_id)))
 
 
-ORDER_TOOLS = [get_order, list_my_orders, place_order, update_shipping_address, cancel_order,
+ORDER_TOOLS = [get_order, list_my_orders, find_orders, place_order, update_shipping_address, cancel_order, delete_order,
                view_cart, list_products, add_to_cart, set_cart_quantity, remove_from_cart]
 SUPPORT_TOOLS = [search_faqs, record_answer, show_escalation_form, escalate_to_human]
 
 # Which data source each tool uses (shown in the UI's "Behind the reply" trace).
 TOOL_SOURCE = {
-    **{f.__name__: "orders_xlsx" for f in (get_order, list_my_orders, place_order, update_shipping_address, cancel_order)},
+    **{f.__name__: "orders_xlsx" for f in (get_order, list_my_orders, find_orders, place_order,
+                                                   update_shipping_address, cancel_order, delete_order)},
     **{f.__name__: "cart" for f in (view_cart, list_products, add_to_cart, set_cart_quantity, remove_from_cart)},
     "search_faqs": "faq_docs",
     "record_answer": "faq_docs",

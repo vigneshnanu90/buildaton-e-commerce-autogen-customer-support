@@ -137,3 +137,70 @@ def test_conflict_errors_name_the_next_step(client):
     assert r.status_code == 409 and "reroute" in r.json()["detail"]
     r = client.delete("/api/orders/NV558721")
     assert r.status_code == 409 and "start a return" in r.json()["detail"]
+
+
+def test_find_orders_searches_the_workbook(client):
+    res = run("What's the tracking number for my fitness watch?", [
+        call("transfer_to_order_agent"),
+        call("find_orders", query="fitness watch"),
+        text("Your Smart Fitness Watch (#NV561230) shipped with DHL, tracking number 4930229107."),
+    ])
+    assert (res.agent, res.tool, res.intent) == ("order", "orders_xlsx", "find_orders")
+    order = res.attachments[0].order
+    assert order.order_id == "NV561230" and order.tracking_number == "4930229107" and order.payment_status == "paid"
+
+
+def test_delete_order_removes_the_rows(client):
+    from openpyxl import load_workbook
+    from app.config import get_settings
+
+    res = run("Please delete order NV512985 from my order history", [
+        call("transfer_to_order_agent"),
+        call("delete_order", order_id="NV512985"),
+        text("Done, order NV512985 has been removed from your order history."),
+    ])
+    assert res.intent == "delete_order" and res.attachments == []  # no card for a deleted order
+    assert client.get("/api/orders/NV512985").status_code == 404
+    wb = load_workbook(get_settings().orders_path)
+    assert all(r[0] != "NV512985" for r in wb["orders"].iter_rows(min_row=2, values_only=True))
+    assert all(r[0] != "NV512985" for r in wb["order_events"].iter_rows(min_row=2, values_only=True))
+
+
+def test_cart_add_appends_row_and_remove_deletes_it(client):
+    from openpyxl import load_workbook
+    from app.config import get_settings
+
+    def cart_rows():
+        wb = load_workbook(get_settings().cart_path)
+        return [r for r in wb["cart"].iter_rows(min_row=2, values_only=True)], \
+            [r for r in wb["cart_log"].iter_rows(min_row=2, values_only=True)]
+
+    rows, log = cart_rows()
+    run("add the yoga mat to my cart", [call("transfer_to_order_agent"), call("add_to_cart", product="yoga mat"),
+                                        text("Added the Yoga Mat.")], conversation_id="c1")
+    added, log_after_add = cart_rows()
+    assert len(added) == len(rows) + 1 and added[-1][1] == "P-1008"  # appended as the last row
+    run("remove the yoga mat", [call("transfer_to_order_agent"), call("remove_from_cart", item="yoga mat"),
+                                text("Removed the Yoga Mat.")], conversation_id="c2")
+    removed, log_after_remove = cart_rows()
+    assert all(r[1] != "P-1008" for r in removed) and len(removed) == len(rows)
+    assert [r[1] for r in log_after_remove[-2:]] == ["add", "remove"]  # history keeps both
+
+
+def test_list_cards_follow_the_reply(client):
+    res = run("Where's my order?", [
+        call("transfer_to_order_agent"),
+        call("list_my_orders"),
+        text("Your Travel Backpack (#NV558721) is out for delivery and arrives Mon, Dec 7 (tomorrow)."),
+    ])
+    assert [a.order.order_id for a in res.attachments] == ["NV558721"]
+
+
+def test_no_card_for_deleted_order(client):
+    res = run("delete order NV512985", [
+        call("transfer_to_order_agent"),
+        call("get_order", order_id="NV512985"),
+        call("delete_order", order_id="NV512985"),
+        text("Order NV512985 has been removed from your order history."),
+    ])
+    assert res.attachments == []

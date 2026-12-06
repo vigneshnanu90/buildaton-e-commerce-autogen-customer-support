@@ -1,10 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { CheckCircle2, Loader2, Mail, Send } from "lucide-react";
 import { api } from "@/lib/api";
-import { CUSTOMER, ORDERS } from "@/lib/mock-data";
-import type { EscalationTicket } from "@/lib/types";
+import { CUSTOMER } from "@/lib/mock-data";
+import type { EscalationTicket, Order } from "@/lib/types";
 
 export function TicketConfirmation({ ticket, compact = false }: { ticket: EscalationTicket; compact?: boolean }) {
   return (
@@ -24,6 +24,8 @@ export function EscalationForm({ orderId, conversationId, compact = false, onSen
     name: CUSTOMER.name, email: CUSTOMER.email, subject: orderId ? `Help with order #${orderId}` : "", message: "", order_id: orderId ?? "",
   });
   const [state, setState] = useState<"idle" | "sending" | "error">("idle");
+  const [orders, setOrders] = useState<Order[]>([]);
+  useEffect(() => { api.listOrders(CUSTOMER.email).then(setOrders).catch(() => setOrders([])); }, []);
   const [ticket, setTicket] = useState<EscalationTicket | null>(null);
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
     setForm((f) => ({ ...f, [k]: e.target.value }));
@@ -56,7 +58,7 @@ export function EscalationForm({ orderId, conversationId, compact = false, onSen
         <label className="text-sm">Related order <span className="text-muted">(optional)</span>
           <select className={`${field} mt-1`} value={form.order_id} onChange={set("order_id")}>
             <option value="">None</option>
-            {ORDERS.map((o) => <option key={o.order_id} value={o.order_id}>#{o.order_id} · {o.product_name}</option>)}
+            {orders.map((o) => <option key={o.order_id} value={o.order_id}>#{o.order_id} · {o.product_name}</option>)}
           </select>
         </label>
       </div>

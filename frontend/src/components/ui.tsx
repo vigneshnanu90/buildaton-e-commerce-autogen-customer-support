@@ -1,4 +1,4 @@
-import type { AgentName, AgentTool, OrderStatus } from "@/lib/types";
+import type { AgentName, AgentTool, OrderStatus, PaymentStatus } from "@/lib/types";
 import { STATUS_LABEL } from "@/lib/format";
 
 export function Card({ className = "", children, ...rest }: React.HTMLAttributes<HTMLDivElement>) {
@@ -13,6 +13,15 @@ const STATUS_STYLE: Record<OrderStatus, string> = {
   delivered: "bg-white/10 text-[#d8d6f5]",
   cancelled: "bg-red-400/15 text-red-300",
 };
+
+const PAYMENT_STYLE: Record<PaymentStatus, string> = {
+  paid: "bg-mint/15 text-mint", pending: "bg-amber-400/15 text-amber-300",
+  refunded: "bg-sky/15 text-sky", failed: "bg-red-400/15 text-red-300",
+};
+
+export function PaymentPill({ status }: { status: PaymentStatus }) {
+  return <span className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-medium ${PAYMENT_STYLE[status]}`}>Payment {status}</span>;
+}
 
 export function StatusPill({ status }: { status: OrderStatus }) {
   return <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${STATUS_STYLE[status]}`}>{STATUS_LABEL[status]}</span>;

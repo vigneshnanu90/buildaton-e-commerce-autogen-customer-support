@@ -38,7 +38,7 @@ backend/
     agents/            team.py (Swarm + prompts), tools.py, runner.py (run → ChatResponse), rules_router.py
     routers/           HTTP layer only
   data/
-    orders.xlsx        sheets: orders · order_events (timeline) · catalog
+    orders.xlsx        sheets: orders · order_events (timeline) · catalog (15 products with descriptions)
     cart.xlsx          sheets: cart (current items) · cart_log (append-only history)
     escalations.xlsx   sheet: tickets
     faqs/*.md          FAQ documents ("Category:" line + "## question" sections), 50 sample FAQs in 7 categories
@@ -56,8 +56,8 @@ backend/
 | GET | `/api/chat/engine` | | `{engine, model}` | `agents` or `rules` |
 | GET | `/api/orders` | `?email=` | `Order[]` newest first | Order · orders.xlsx |
 | GET | `/api/orders/{order_id}` | | `Order` | Order · orders.xlsx |
-| POST | `/api/orders` | `{product_id, quantity, customer_email?, shipping_address?}` | `Order` (201) | Order · orders.xlsx |
-| PUT | `/api/orders/{order_id}` | any of `{status, eta, quantity, shipping_address}` | `Order` | Order · orders.xlsx |
+| POST | `/api/orders` | `{product_id, quantity, customer_email?, shipping_address?, payment_method?}` | `Order` (201) | Order · orders.xlsx |
+| PUT | `/api/orders/{order_id}` | any of `{status, eta, quantity, shipping_address, payment_status}` | `Order` | Order · orders.xlsx |
 | DELETE | `/api/orders/{order_id}` | `?hard=false` | `Order` | cancels; `hard=true` deletes the rows |
 | GET | `/api/cart` | | `Cart` | Order · cart.xlsx |
 | POST | `/api/cart/items` | `{product_id, quantity}` | `Cart` (201) | **appends** a row (or raises the quantity) |
@@ -80,10 +80,27 @@ Errors always have the form `{"detail": "..."}`:
 - **422**: the request body failed validation.
 - **503**: a workbook is open in Excel. Close it and retry.
 
+### Where the data lives
+
+All data is in `backend/data/` (or `DATA_DIR`). You can open the workbooks in Excel to watch the agents change them; close Excel before the API writes, or the API answers 503.
+
+| File · sheet | Columns | Written by |
+|---|---|---|
+| `orders.xlsx` · `orders` | order_id, customer_email, product_id, product_name, product_image, product_description, quantity, unit_price, total, currency, ordered_at, status, eta, shipping_address, payment_method, payment_status, carrier, tracking_number, updated_at | place / update / cancel / delete order |
+| `orders.xlsx` · `order_events` | order_id, status, label, at, estimated (the timeline) | status changes |
+| `orders.xlsx` · `catalog` | product_id, name, image, price, category, description | seed only |
+| `cart.xlsx` · `cart` | item_id, product_id, name, image, price, quantity, added_at, updated_at | add (appends a row), quantity, remove (deletes the row) |
+| `cart.xlsx` · `cart_log` | at, action, item_id, product_id, quantity, subtotal | every cart change (append-only) |
+| `escalations.xlsx` · `tickets` | ticket_id, created_at, status, …, order_id | escalations |
+
+Sample data (`python scripts/seed_data.py --reset` restores it): 16 orders for the demo customer `alex@example.com` covering every status (placed, processing, shipped, out for delivery, delivered, cancelled) and payment status (paid, pending = cash on delivery, failed, refunded), with carriers and tracking numbers on shipped orders. Workbooks from an older version get the new columns added automatically (empty for old rows).
+
 ### Business rules
 - **Cart:** adding a product that is not in the cart appends a new row to the `cart` sheet. Adding one that is already there raises its quantity. Every change also appends a row to `cart_log`.
 - **Order timeline:** a status change marks that step done, or adds it if it isn't on the timeline. Setting `delivered` clears the ETA. Cancelling removes the steps that never happened.
 - **Changes after shipping:** quantity and address can change only while the order is `placed` or `processing`.
+- **Payment and tracking:** new orders are `paid`, or `pending` with cash on delivery. Cancelling a paid order sets it to `refunded`. When an order ships without a tracking number, it gets a carrier and one.
+- **Cancel vs delete:** `DELETE /api/orders/{id}` cancels (keeps the record); `?hard=true`, or the agent's `delete_order`, removes the order's rows from `orders` and `order_events`.
 
 ### Examples
 
@@ -97,15 +114,17 @@ curl -X POST localhost:8000/api/chat -H "Content-Type: application/json" -d '{"c
 ## AutoGen agents (`POST /api/chat`)
 
 ```
-Managing Agent ──┬─► Order Agent   tools: get_order, list_my_orders, place_order, update_shipping_address,
-   (router)      │                        cancel_order, view_cart, list_products, add_to_cart,
-                 │                        set_cart_quantity, remove_from_cart
+Managing Agent ──┬─► Order Agent   tools: get_order, list_my_orders, find_orders, place_order,
+   (router)      │                        update_shipping_address, cancel_order, delete_order,
+                 │                        view_cart, list_products, add_to_cart, set_cart_quantity,
+                 │                        remove_from_cart
                  └─► Support Agent tools: search_faqs, record_answer, show_escalation_form, escalate_to_human
 ```
 
 - **Team:** an AutoGen `Swarm` (autogen-agentchat 0.7.5) with three `AssistantAgent`s on OpenAI, defined in [app/agents/team.py](app/agents/team.py).
 - **Routing:** every message starts at the Managing Agent. It either answers small talk itself, or hands off by calling `transfer_to_order_agent` or `transfer_to_support_agent`. The specialist calls its tools and writes the reply. If a request belongs to the other specialist, the specialist hands it over. The run stops at the first text reply.
 - **Tools:** the tools in [app/agents/tools.py](app/agents/tools.py) call the same services as the REST routes. For example, `add_to_cart` appends to `cart.xlsx` exactly like `POST /api/cart/items`.
+- **Order questions:** with an order ID the Order Agent calls `get_order`; without one it calls `find_orders`, which searches `orders.xlsx` by product, description, carrier, tracking number or payment method, filtered by order and payment status ("my headphones order", "orders on the way", "payment problems"). It answers from the row: status, ETA, product description, payment method and status, carrier and tracking number.
 - **UI cards:** [app/agents/runner.py](app/agents/runner.py) turns tool results into the UI's cards (order, cart, FAQ, escalation). It fills `agent` and `tool`, which the UI uses for its "Behind the reply" trace. It also adds `route` (which agents took part) and `engine`.
 - **Memory:** the last 10 exchanges of each `conversation_id` are kept in memory and passed in as context. They're lost when the server restarts.
 

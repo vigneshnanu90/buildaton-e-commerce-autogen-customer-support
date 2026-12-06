@@ -8,6 +8,7 @@
 
 import asyncio
 import json
+import re
 import logging
 from collections import OrderedDict, deque
 from functools import lru_cache
@@ -96,8 +97,8 @@ def _attachment(tool: str, content: str):
     try:
         if tool in ("get_order", "place_order", "update_shipping_address", "cancel_order"):
             return [OrderAttachment(order=Order.model_validate(data))]
-        if tool == "list_my_orders":
-            return [OrderAttachment(order=Order.model_validate(o)) for o in data[:3]]
+        if tool in ("list_my_orders", "find_orders"):
+            return [OrderAttachment(order=Order.model_validate(o)) for o in data]  # narrowed in _to_response
         if tool in ("view_cart", "add_to_cart", "set_cart_quantity", "remove_from_cart"):
             return [CartAttachment(cart=Cart.model_validate(data))]
         if tool == "search_faqs" and data.get("matches"):
@@ -114,12 +115,26 @@ def _attachment(tool: str, content: str):
     return []
 
 
+LIST_TOOLS = ("list_my_orders", "find_orders")
+
+
+def _mentioned(order: Order, reply: str) -> bool:
+    """Does the reply talk about this order (its ID, or most of its product name)?"""
+    text = reply.lower()
+    if order.order_id.lower() in text:
+        return True
+    words = [w for w in re.findall(r"[a-z]+", order.product_name.lower()) if len(w) > 2 and w not in ("set", "pack", "for")]
+    return bool(words) and sum(w in text for w in words) >= min(2, len(words))
+
+
 def _to_response(messages) -> ChatResponse:
     route: list[str] = []
     last_tool: str | None = None
     attachments: dict[str, object] = {}  # one card per kind (orders by id); later results win
     reply, speaker = None, MANAGING
     answered_from_faq = True
+    listed: list[str] = []      # order cards that came from a list/search, not a single-order lookup
+    deleted: set[str] = set()
 
     for m in messages:
         if m.source in AGENT_LABEL and (not route or route[-1] != m.source):
@@ -131,8 +146,15 @@ def _to_response(messages) -> ChatResponse:
                 last_tool = result.name
                 if result.name == "record_answer":
                     answered_from_faq = _json(result.content).get("based_on") == "faq"
+                if result.name == "delete_order" and _json(result.content).get("deleted"):
+                    deleted.add(f"order:{_json(result.content)['order_id']}")
                 for a in _attachment(result.name, result.content):
                     key = f"order:{a.order.order_id}" if a.type == "order" else a.type
+                    if result.name in LIST_TOOLS:
+                        if key not in attachments:
+                            listed.append(key)
+                    elif key in listed:
+                        listed.remove(key)  # looked up on its own: always show it
                     attachments.pop(key, None)
                     attachments[key] = a
         elif isinstance(m, TextMessage) and m.source in AGENT_LABEL:
@@ -140,6 +162,14 @@ def _to_response(messages) -> ChatResponse:
         elif isinstance(m, HandoffMessage):
             speaker = m.target
 
+    for key in deleted:  # no card for an order that no longer exists
+        attachments.pop(key, None)
+    if listed:  # from a list/search: show the orders the reply talks about, else the first three
+        keep = [k for k in listed if k in attachments and _mentioned(attachments[k].order, reply or "")]
+        keep = keep or [k for k in listed if k in attachments][:3]
+        for k in listed:
+            if k not in keep:
+                attachments.pop(k, None)
     if not answered_from_faq and "faq" in attachments:  # the FAQs shown were only related, not the answer
         attachments["faq"] = attachments["faq"].model_copy(update={"used": False})
     source = TOOL_SOURCE.get(last_tool) if last_tool else None

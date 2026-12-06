@@ -1,5 +1,10 @@
-"""Order queries (orders.xlsx: `orders` + `order_events` sheets)."""
+"""Order queries (orders.xlsx: `orders` + `order_events` sheets).
 
+Each order row holds the product (name, description), status, ETA, shipping address, payment
+(method, status) and tracking (carrier, number). The timeline is in `order_events`.
+"""
+
+import re
 from datetime import timedelta
 
 from app.config import get_settings
@@ -36,15 +41,24 @@ def _load(tx: Transaction, order_id: str) -> Order:
     return _build(row, tx.table("order_events").find(order_id=order_id))
 
 
+def _tracking_number() -> str:
+    return "1Z" + digits(16)  # UPS-style number for orders that ship through the API
+
+
 def _apply_status(tx: Transaction, order: Order, status: str) -> None:
-    """Move an order to a new status and record it on the timeline."""
+    """Move an order to a new status and record it on the timeline. Cancelling refunds a paid order;
+    shipping assigns a carrier and tracking number if the order has none."""
     if status == order.status:
         return
     events = tx.table("order_events")
     now = now_iso()
     changes: Row = {"status": status, "updated_at": now}
+    if status in SHIPPED_STATUSES and not order.tracking_number:
+        changes.update(carrier="UPS", tracking_number=_tracking_number())
 
     if status == "cancelled":
+        if order.payment_status == "paid":
+            changes["payment_status"] = "refunded"
         # Drop steps that never happened, then add the cancellation.
         for e in events.find(order_id=order.order_id):
             if e.get("at") is None or e.get("estimated"):
@@ -77,6 +91,36 @@ def get_order(order_id: str) -> Order:
         return _load(tx, order_id)
 
 
+_SEARCH_FIELDS = ("order_id", "product_name", "product_description", "status", "payment_method",
+                  "payment_status", "carrier", "tracking_number", "shipping_address")
+_SKIP = {"the", "and", "for", "with", "order", "orders", "my", "your", "where", "what", "is", "are", "of"}
+
+
+def search_orders(email: str | None = None, query: str = "", status: str | list[str] | None = None,
+                  payment_status: str | list[str] | None = None) -> list[Order]:
+    """Search the orders sheet: filter by status / payment status, then rank by how many words of the
+    query appear in the order (ID, product name and description, payment, carrier, tracking number)."""
+    orders = list_orders(email)
+    if status:
+        wanted = {status} if isinstance(status, str) else set(status)
+        orders = [o for o in orders if o.status in wanted]
+    if payment_status:
+        wanted = {payment_status} if isinstance(payment_status, str) else set(payment_status)
+        orders = [o for o in orders if o.payment_status in wanted]
+    words = [w for w in re.findall(r"[a-z0-9]+", query.lower()) if len(w) > 1 and w not in _SKIP]
+    if not words:
+        return orders
+
+    def score(o: Order) -> int:
+        hay = " ".join(str(getattr(o, f) or "") for f in _SEARCH_FIELDS).lower().replace("_", " ")
+        hay_words = set(re.findall(r"[a-z0-9]+", hay))
+        # whole words, plus prefixes so "headphone" finds "headphones"
+        return sum(1 for w in words if w in hay_words or any(h.startswith(w) or w.startswith(h) for h in hay_words if len(h) > 3))
+
+    scored = sorted(((score(o), o) for o in orders), key=lambda x: x[0], reverse=True)
+    return [o for sc, o in scored if sc > 0]
+
+
 def find_active_order(email: str | None = None) -> Order | None:
     """The order a customer most likely means by 'my order': the one furthest along that isn't finished."""
     active = [o for o in list_orders(email) if o.status not in ("delivered", "cancelled")]
@@ -98,9 +142,11 @@ def create_order(data: OrderCreate) -> Order:
             "order_id": order_id,
             "customer_email": (data.customer_email or settings.default_customer_email).lower(),
             "product_id": product.product_id, "product_name": product.name, "product_image": product.image,
-            "quantity": data.quantity, "unit_price": product.price, "total": round(product.price * data.quantity, 2),
+            "product_description": product.description, "quantity": data.quantity, "unit_price": product.price, "total": round(product.price * data.quantity, 2),
             "currency": settings.currency, "ordered_at": now, "status": "placed", "eta": eta,
-            "shipping_address": data.shipping_address, "updated_at": now,
+            "shipping_address": data.shipping_address, "payment_method": data.payment_method,
+            "payment_status": "pending" if "cash" in data.payment_method.lower() else "paid",
+            "updated_at": now,
         })
         events = tx.table("order_events")
         events.append({"order_id": order_id, "status": "placed", "label": STATUS_LABEL["placed"], "at": now, "estimated": False})
@@ -128,6 +174,8 @@ def update_order(order_id: str, data: OrderUpdate) -> Order:
             changes.update(quantity=fields["quantity"], total=round(unit * fields["quantity"], 2))
         if "shipping_address" in fields:
             changes["shipping_address"] = fields["shipping_address"]
+        if fields.get("payment_status"):
+            changes["payment_status"] = fields["payment_status"]
         if fields.get("eta"):
             changes["eta"] = fields["eta"]
             tx.table("order_events").update(

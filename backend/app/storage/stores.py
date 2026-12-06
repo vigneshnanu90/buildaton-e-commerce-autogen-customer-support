@@ -5,11 +5,12 @@ from app.storage.xlsx_store import XlsxStore
 
 ORDERS_SCHEMA = {
     "orders": [
-        "order_id", "customer_email", "product_id", "product_name", "product_image", "quantity",
-        "unit_price", "total", "currency", "ordered_at", "status", "eta", "shipping_address", "updated_at",
+        "order_id", "customer_email", "product_id", "product_name", "product_image", "product_description",
+        "quantity", "unit_price", "total", "currency", "ordered_at", "status", "eta", "shipping_address",
+        "payment_method", "payment_status", "carrier", "tracking_number", "updated_at",
     ],
     "order_events": ["order_id", "status", "label", "at", "estimated"],
-    "catalog": ["product_id", "name", "image", "price"],
+    "catalog": ["product_id", "name", "image", "price", "category", "description"],
 }
 
 CART_SCHEMA = {

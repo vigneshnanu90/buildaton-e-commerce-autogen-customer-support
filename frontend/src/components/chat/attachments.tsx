@@ -4,7 +4,7 @@ import Link from "next/link";
 import { ChevronRight, DatabaseZap, FileText } from "lucide-react";
 import type { ChatAttachment } from "@/lib/types";
 import { money } from "@/lib/format";
-import { LearnedChip, MatchChip, StatusPill } from "../ui";
+import { LearnedChip, MatchChip, PaymentPill, StatusPill } from "../ui";
 import { OrderTimeline } from "../order-timeline";
 import { EscalationForm, TicketConfirmation } from "../escalation-form";
 import { useChat } from "../providers";
@@ -20,7 +20,11 @@ export function Attachment({ a }: { a: ChatAttachment }) {
             <div className="min-w-0 flex-1">
               <p className="text-sm font-medium">Order #{a.order.order_id}</p>
               <p className="truncate text-xs text-muted">{a.order.product_name} · {money(a.order.total)}</p>
-              <div className="mt-1"><StatusPill status={a.order.status} /></div>
+              <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                <StatusPill status={a.order.status} />
+                {a.order.payment_status && <PaymentPill status={a.order.payment_status} />}
+              </div>
+              {a.order.tracking_number && <p className="mt-1 truncate text-[11px] text-muted">{a.order.carrier} · {a.order.tracking_number}</p>}
             </div>
             <ChevronRight className="size-4 text-muted" />
           </Link>

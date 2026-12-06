@@ -1,6 +1,9 @@
 def test_list_orders_newest_first(client):
     orders = client.get("/api/orders", params={"email": "alex@example.com"}).json()
-    assert [o["order_id"] for o in orders] == ["NV549870", "NV558721", "NV553104"]
+    assert len(orders) == 16
+    assert orders[0]["order_id"] == "NV549870"
+    dates = [o["ordered_at"] for o in orders]
+    assert dates == sorted(dates, reverse=True)
     assert client.get("/api/orders", params={"email": "nobody@example.com"}).json() == []
 
 
@@ -71,3 +74,32 @@ def test_cancel_after_shipping_409(client):
 def test_hard_delete(client):
     assert client.delete("/api/orders/NV553104", params={"hard": True}).json()["order_id"] == "NV553104"
     assert client.get("/api/orders/NV553104").status_code == 404
+
+
+def test_sample_orders_have_product_payment_and_tracking(client):
+    orders = client.get("/api/orders").json()
+    assert {o["status"] for o in orders} == {"placed", "processing", "shipped", "out_for_delivery", "delivered", "cancelled"}
+    assert {o["payment_status"] for o in orders} == {"paid", "pending", "refunded", "failed"}
+    for o in orders:
+        assert o["product_description"] and o["payment_method"]
+        assert bool(o["tracking_number"]) == (o["status"] in ("shipped", "out_for_delivery", "delivered"))
+
+
+def test_search_orders_by_product_status_and_payment(client):
+    from app.services import orders_service as svc
+    assert {o.order_id for o in svc.search_orders(query="my headphones")} == {"NV509731", "NV553104"}
+    assert [o.order_id for o in svc.search_orders(query="DHL parcel", status="shipped")] == ["NV561230"]
+    assert [o.order_id for o in svc.search_orders(payment_status="pending")] == ["NV525617"]
+    assert {o.order_id for o in svc.search_orders(payment_status=["pending", "failed"])} == {"NV525617", "NV522340"}
+    assert {o.order_id for o in svc.search_orders(status=["shipped", "out_for_delivery"])} == {"NV558721", "NV561230", "NV547812"}
+    assert [o.order_id for o in svc.search_orders(query="4930229107")] == ["NV561230"]
+    assert svc.search_orders(query="noise cancelling")[0].product_name == "Wireless Headphones"  # description
+
+
+def test_cancel_refunds_and_shipping_adds_tracking(client):
+    o = client.put("/api/orders/NV509731", json={"status": "shipped"}).json()
+    assert o["carrier"] == "UPS" and o["tracking_number"].startswith("1Z")
+    o = client.delete("/api/orders/NV549870").json()  # cancel (soft delete)
+    assert o["status"] == "cancelled" and o["payment_status"] == "refunded"
+    o = client.post("/api/orders", json={"product_id": "P-1005", "payment_method": "Cash on delivery"}).json()
+    assert o["payment_status"] == "pending" and o["product_description"].startswith("Portable")

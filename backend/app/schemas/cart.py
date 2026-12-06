@@ -6,6 +6,8 @@ class Product(BaseModel):
     name: str
     image: str
     price: float
+    category: str | None = None
+    description: str | None = None
 
 
 class CartItem(BaseModel):

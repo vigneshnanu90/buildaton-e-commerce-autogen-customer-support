@@ -3,12 +3,12 @@
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { MessageCircle, RotateCcw, Search, Truck } from "lucide-react";
-import { Card, SectionTitle, Skeleton, StatusPill } from "@/components/ui";
+import { Card, PaymentPill, SectionTitle, Skeleton, StatusPill } from "@/components/ui";
 import { OrderTimeline } from "@/components/order-timeline";
 import { useChat } from "@/components/providers";
 import { api } from "@/lib/api";
 import { CUSTOMER } from "@/lib/mock-data";
-import { dayOnly, money } from "@/lib/format";
+import { dayOnly, etaDay, money } from "@/lib/format";
 import type { Order } from "@/lib/types";
 
 function OrdersView() {
@@ -73,14 +73,29 @@ function OrdersView() {
                 <h2 className="text-xl font-semibold">Order #{selected.order_id}</h2>
                 <p className="text-muted">{selected.product_name} × {selected.quantity}</p>
                 <p className="mt-1 text-sm text-muted">Ordered {dayOnly(selected.ordered_at)} · Total {money(selected.total, selected.currency)}</p>
+                {selected.product_description && <p className="mt-2 max-w-xl text-sm text-[#d8d6f5]">{selected.product_description}</p>}
               </div>
               {selected.status !== "delivered" && selected.eta && (
                 <div className="rounded-xl border border-mint/30 bg-mint/10 px-4 py-2.5 text-sm">
-                  <p className="flex items-center gap-2 font-medium text-mint"><Truck className="size-4" /> Arriving {dayOnly(selected.eta)}</p>
-                  <p className="text-xs text-muted">Estimated by 8:00 PM</p>
+                  <p className="flex items-center gap-2 font-medium text-mint"><Truck className="size-4" /> Arriving {etaDay(selected.eta)}</p>
+                  <p className="text-xs text-muted">Estimated delivery day</p>
                 </div>
               )}
             </div>
+            <dl className="mt-5 grid gap-3 text-sm sm:grid-cols-3">
+              <div className="rounded-xl border border-line bg-white/[0.03] p-3">
+                <dt className="text-xs text-muted">Payment</dt>
+                <dd className="mt-1 flex flex-wrap items-center gap-2">{selected.payment_method ?? "—"}{selected.payment_status && <PaymentPill status={selected.payment_status} />}</dd>
+              </div>
+              <div className="rounded-xl border border-line bg-white/[0.03] p-3">
+                <dt className="text-xs text-muted">Tracking</dt>
+                <dd className="mt-1">{selected.tracking_number ? <>{selected.carrier} · <span className="font-mono text-xs">{selected.tracking_number}</span></> : <span className="text-muted">Added when it ships</span>}</dd>
+              </div>
+              <div className="rounded-xl border border-line bg-white/[0.03] p-3">
+                <dt className="text-xs text-muted">Ship to</dt>
+                <dd className="mt-1">{selected.shipping_address ?? "—"}</dd>
+              </div>
+            </dl>
             <div className="my-8 overflow-x-auto"><div className="min-w-[480px]"><OrderTimeline order={selected} horizontal /></div></div>
             <div className="grid gap-2 sm:grid-cols-3">
               <button onClick={() => ask(`Where is order ${selected.order_id}?`)} className="btn-primary flex items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-medium"><MessageCircle className="size-4" /> Ask Nova about this</button>

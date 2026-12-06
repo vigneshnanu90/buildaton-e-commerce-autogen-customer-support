@@ -7,6 +7,11 @@ export const shortDate = (iso: string | null) =>
 export const dayOnly = (iso: string | null) =>
   iso ? new Date(iso).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }) : "—";
 
+// Estimated delivery dates are a delivery day, not a moment: show the day as stored (UTC), the same
+// day the agents mention, whatever the viewer's time zone.
+export const etaDay = (iso: string | null) =>
+  iso ? new Date(iso).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" }) : "—";
+
 export const STATUS_LABEL: Record<string, string> = {
   placed: "Placed",
   processing: "Processing",

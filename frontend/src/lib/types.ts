@@ -5,6 +5,7 @@ export type AgentName = "managing" | "order" | "support";
 export type AgentTool = "cart" | "orders_xlsx" | "faq_docs" | "gmail_escalation" | "router";
 
 export type OrderStatus = "placed" | "processing" | "shipped" | "out_for_delivery" | "delivered" | "cancelled";
+export type PaymentStatus = "paid" | "pending" | "refunded" | "failed";
 
 export interface OrderEvent {
   status: OrderStatus;
@@ -18,12 +19,18 @@ export interface Order {
   customer_email: string;
   product_name: string;
   product_image: string; // emoji placeholder in phase 1
+  product_description?: string | null;
   quantity: number;
   total: number;
   currency: string;
   ordered_at: string;
   status: OrderStatus;
   eta: string | null;
+  shipping_address?: string | null;
+  payment_method?: string | null;
+  payment_status?: PaymentStatus | null;
+  carrier?: string | null;          // set once the order ships
+  tracking_number?: string | null;
   timeline: OrderEvent[];
 }
 

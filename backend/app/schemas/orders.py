@@ -3,6 +3,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 OrderStatus = Literal["placed", "processing", "shipped", "out_for_delivery", "delivered", "cancelled"]
+PaymentStatus = Literal["paid", "pending", "refunded", "failed"]
 
 # Order of the steps on the timeline, and the label shown for each.
 STATUS_RANK: dict[str, int] = {
@@ -33,6 +34,7 @@ class Order(BaseModel):
     product_id: str | None = None
     product_name: str
     product_image: str
+    product_description: str | None = None
     quantity: int
     total: float
     currency: str
@@ -40,6 +42,10 @@ class Order(BaseModel):
     status: OrderStatus
     eta: str | None = None
     shipping_address: str | None = None
+    payment_method: str | None = Field(None, examples=["Visa •••• 4242"])
+    payment_status: PaymentStatus | None = None
+    carrier: str | None = Field(None, description="Set once the order ships")
+    tracking_number: str | None = None
     timeline: list[OrderEvent]
 
 
@@ -48,6 +54,7 @@ class OrderCreate(BaseModel):
     quantity: int = Field(1, ge=1, le=99)
     customer_email: str | None = Field(None, description="Defaults to the demo customer")
     shipping_address: str | None = None
+    payment_method: str = Field("Visa •••• 4242", description="'Cash on delivery' leaves the payment pending")
 
 
 class OrderUpdate(BaseModel):
@@ -57,3 +64,4 @@ class OrderUpdate(BaseModel):
     eta: str | None = None
     quantity: int | None = Field(None, ge=1, le=99)
     shipping_address: str | None = None
+    payment_status: PaymentStatus | None = None

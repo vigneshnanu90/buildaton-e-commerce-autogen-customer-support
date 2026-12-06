@@ -1,6 +1,6 @@
 import { Check } from "lucide-react";
 import type { Order } from "@/lib/types";
-import { shortDate } from "@/lib/format";
+import { etaDay, shortDate } from "@/lib/format";
 
 export function OrderTimeline({ order, horizontal = false }: { order: Order; horizontal?: boolean }) {
   const steps = order.timeline;
@@ -18,7 +18,7 @@ export function OrderTimeline({ order, horizontal = false }: { order: Order; hor
                 {done && <Check className="size-4" />}
               </span>
               <span className="mt-2 text-xs font-medium sm:text-sm">{s.label}</span>
-              <span className="text-[11px] text-muted">{s.estimated ? "Est. " : ""}{s.at ? shortDate(s.at) : "Pending"}</span>
+              <span className="text-[11px] text-muted">{s.at ? (s.estimated ? `Est. ${etaDay(s.at)}` : shortDate(s.at)) : "Pending"}</span>
             </li>
           );
         })}
@@ -38,7 +38,7 @@ export function OrderTimeline({ order, horizontal = false }: { order: Order; hor
             </span>
             <div>
               <p className={`text-sm ${done ? "" : "text-muted"}`}>{s.label}</p>
-              <p className="text-xs text-muted">{s.estimated ? "Est. " : ""}{s.at ? shortDate(s.at) : "Pending"}</p>
+              <p className="text-xs text-muted">{s.at ? (s.estimated ? `Est. ${etaDay(s.at)}` : shortDate(s.at)) : "Pending"}</p>
             </div>
           </li>
         );

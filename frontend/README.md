@@ -32,14 +32,14 @@ frontend/
 | Route      | What it does |
 |------------|--------------|
 | `/`        | Assistant: chat, quick actions, live "Behind the reply" agent routing and RAG step, current order, FAQs, 3D hero |
-| `/orders`  | Order list, lookup by ID, timeline, actions that hand off to the chat |
+| `/orders`  | Order list, lookup by ID, product description, payment (method + status), tracking (carrier + number), ship-to address, timeline, actions that hand off to the chat |
 | `/cart`    | Cart with quantity/remove, add suggestions (synced with chat "add X to my cart") |
 | `/faqs`    | Vector search + category filter over the FAQ knowledge base, match %, answers learned from chat, index stats, "Ask Nova" fallback |
 | `/support` | Escalation form (→ Gmail via Support Agent), ticket confirmation |
 
-The chat follows you on every page through the "Ask Nova" drawer, and the conversation is kept.
+Order cards in chat show the payment status and tracking number. Estimated delivery dates are shown as a day (in UTC, the same day the agents mention). The chat follows you on every page through the "Ask Nova" drawer, and the conversation is kept.
 
-Try in chat: `Where is order NV558721?`, `add packing cubes to my cart`, `refund`, `talk to a human`.
+Try in chat: `Where is order NV558721?`, `What's the tracking number for my fitness watch?`, `Which of my orders have a payment problem?`, `delete order NV512985`, `add packing cubes to my cart`, `refund`, `talk to a human`.
 
 ## FAQ knowledge base (RAG) in the UI
 
