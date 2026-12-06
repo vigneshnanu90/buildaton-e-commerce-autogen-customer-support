@@ -1,0 +1,7 @@
+[
+  { "run": 1, "scope": "api", "result": "49 passed, 1 failed", "notes": "API-FAQ-02 assumed the category filter was case-insensitive; categories are an exact enum (422). Test corrected, and the 422 case added as API-FAQ-11." },
+  { "run": 2, "scope": "agents", "result": "30 passed, 1 failed, 1 passed on retry", "notes": "AGT-MGR-06 found DEF-01 (off-topic answer saved to the FAQ). AGT-CART-03 needed a retry (later traced to DEF-02)." },
+  { "run": 3, "scope": "all", "result": "113 passed, 2 failed", "notes": "UI-CHAT-10 and UI-ORD-04 used selectors that matched two elements (Playwright strict mode). Selectors narrowed; no app change." },
+  { "run": 4, "scope": "all", "result": "114 passed, 1 passed on retry", "notes": "AGT-CART-03 again failed on the first attempt: reproduced and diagnosed as DEF-02, fixed, regression case AGT-CART-07 added." },
+  { "run": 5, "scope": "all", "result": "116 passed (no retries)", "notes": "Final run after the DEF-01 and DEF-02 fixes. This report." }
+]

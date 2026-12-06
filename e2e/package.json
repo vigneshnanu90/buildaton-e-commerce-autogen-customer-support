@@ -1,0 +1,15 @@
+{
+  "name": "nova-support-e2e",
+  "private": true,
+  "description": "End-to-end UI + API tests (Playwright) for the NovaShop support agents",
+  "scripts": {
+    "test": "playwright test",
+    "test:api": "playwright test --project=api --project=agents",
+    "test:ui": "playwright test --project=ui",
+    "report": "node scripts/report.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2",
+    "exceljs": "^4.4.0"
+  }
+}

@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // build output of the e2e suite (NEXT_DIST_DIR=.next-e2e)
+    ".next-e2e/**",
   ]),
 ]);
 

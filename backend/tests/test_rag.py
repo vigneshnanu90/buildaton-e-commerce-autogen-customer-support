@@ -112,3 +112,17 @@ def test_faq_card_used_when_answered_from_faq(client):
     ], conversation_id="used")
     faq = next(a for a in res.attachments if a.type == "faq")
     assert faq.used and not any(a.type == "knowledge_saved" for a in res.attachments)
+
+
+def test_off_topic_answer_is_not_saved(client):
+    from tests.test_agents import call, run, text
+
+    question = "What's the capital of France?"
+    res = run(question, [
+        call("transfer_to_support_agent"),
+        call("search_faqs", query=question),
+        call("record_answer", question=question, category="Account", based_on="off_topic", answer="Paris."),
+        text("I can help with NovaShop orders, the cart, returns, shipping, payments and products."),
+    ], conversation_id="offtopic")
+    assert not any(a.type == "knowledge_saved" for a in res.attachments)
+    assert client.get("/api/faqs/stats").json()["learned"] == 0

@@ -200,7 +200,7 @@ def search_faqs(query: str) -> str:
     return _run(action)
 
 
-AnswerBasis = Literal["faq", "general_knowledge", "unknown"]
+AnswerBasis = Literal["faq", "general_knowledge", "unknown", "off_topic"]
 
 
 def record_answer(question: str, answer: str, based_on: AnswerBasis, category: FaqCategory) -> str:
@@ -209,10 +209,15 @@ def record_answer(question: str, answer: str, based_on: AnswerBasis, category: F
     the next customer gets them from search_faqs.
     based_on: "faq" = a returned FAQ answers it; "general_knowledge" = a general shopping answer that
     contains no NovaShop-specific facts (no prices, fees, time limits, locations or policies not in the
-    FAQs); "unknown" = it needs a NovaShop fact you don't have.
+    FAQs); "unknown" = it needs a NovaShop fact you don't have; "off_topic" = not about shopping or the store
+    at all (trivia, homework, general facts), which never belongs in the store's FAQ.
     question: the customer's question in general form (no names, order IDs or personal data)."""
     if based_on == "faq":
         return json.dumps({"based_on": based_on, "saved": False, "next_step": "Reply with the FAQ answer."})
+    if based_on == "off_topic":
+        return json.dumps({"based_on": based_on, "saved": False, "next_step": (
+            "Don't answer it. Say briefly that you can help with NovaShop orders, the cart, returns, shipping, "
+            "payments and products.")})
     if based_on == "unknown":
         return json.dumps({"based_on": based_on, "saved": False, "next_step": (
             "Don't guess. Tell the customer you can't confirm that, then call show_escalation_form so the "

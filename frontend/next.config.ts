@@ -4,6 +4,8 @@ import type { NextConfig } from "next";
 const isStatic = process.env.STATIC_EXPORT === "1";
 
 const nextConfig: NextConfig = {
+  // NEXT_DIST_DIR lets the e2e suite build into its own folder (.next-e2e) without touching .next
+  ...(process.env.NEXT_DIST_DIR ? { distDir: process.env.NEXT_DIST_DIR } : {}),
   ...(isStatic ? { output: "export", images: { unoptimized: true }, trailingSlash: true } : {}),
   turbopack: {
     rules: {

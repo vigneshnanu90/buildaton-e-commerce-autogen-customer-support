@@ -1,0 +1,20 @@
+[
+  {
+    "id": "DEF-01",
+    "found_by": "AGT-MGR-06",
+    "severity": "Medium",
+    "summary": "Off-topic questions were saved into the FAQ knowledge base",
+    "detail": "'What's the capital of France?' was routed to the Support Agent, which answered it and stored it as a learned FAQ (category Account), polluting the store's help center.",
+    "fix": "The Managing Agent now answers off-topic questions itself (it only helps with NovaShop topics), and the Support Agent's record_answer has an 'off_topic' basis that is never saved. Unit test test_off_topic_answer_is_not_saved added.",
+    "status": "Fixed and re-tested"
+  },
+  {
+    "id": "DEF-02",
+    "found_by": "AGT-CART-03",
+    "severity": "High",
+    "summary": "The agent said an item was removed from the cart without removing it",
+    "detail": "In 'Add a yoga mat' -> 'Actually, remove it again', the first attempt failed in two full runs: the reply said the yoga mat was removed, but no tool was called (or the Managing Agent answered the follow-up as small talk), so the row stayed in cart.xlsx. Reproduced in 1 of 3 and 1 of 8 manual trials.",
+    "fix": "Order Agent: every change must go through its tool in that turn, follow-ups like 'it' are resolved from the conversation, and it may never claim a change a tool didn't make. Managing Agent: short follow-ups ('remove it', 'cancel it') go to the specialist of the previous turn, and it never claims an action itself. Re-measured: 12/12 correct (3 products x 3 phrasings).",
+    "status": "Fixed and re-tested"
+  }
+]
