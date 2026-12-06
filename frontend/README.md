@@ -105,6 +105,46 @@ Start the backend (see `../backend/README.md`), then copy `.env.example` to `.en
 
 This table lists only the routes the UI calls. The backend has more, such as order create/update/cancel/delete, clearing the cart, and adding or deleting learned FAQs; see `../backend/README.md`. Shapes are in `src/lib/types.ts` and match the Pydantic models in `backend/app/schemas/`.
 
+## End-to-end tests (Playwright)
+
+The repo's [e2e/](../e2e/) suite tests this UI in a real browser against the real FastAPI and agents. Results: [TEST_REPORT.md](../TEST_REPORT.md) (32 UI cases, plus API and agent suites).
+
+What the UI suite covers:
+
+| Area | Cases |
+|---|---|
+| Home + chat | page loads with live data; order, cart, FAQ and new-question answers with their cards; "Behind the reply" highlights the agent and tool; human hand-off form sent from the chat; suggestion chips; long message; empty message blocked; a 500 from `/api/chat` shows the API's error and the chat keeps working |
+| `/orders` | 16 orders listed; detail with description, payment, tracking, ship-to; find by ID (and not found); change/cancel disabled once shipped; failed / pending / refunded payments; "Ask Nova about this"; an order deleted in chat disappears |
+| `/cart` | items and subtotal, free-shipping rule; + / − / remove saved to `cart.xlsx`; minus on quantity 1 removes; empty state; "Add to cart" appends a row |
+| `/faqs` | stats line; semantic search with match %; category tabs; no-results state with "Ask Nova instead" |
+| `/support` | form sends a ticket; required fields and email format; related-order list from the API |
+| Layout | top navigation to every page; chat drawer open/close; mobile bottom navigation at 390×844 |
+
+How the suite runs the UI: it builds and serves a production build itself (`next build && next start -p 3100`) with `NEXT_PUBLIC_USE_MOCK=false` and `NEXT_PUBLIC_API_BASE_URL=http://localhost:8100`, so your dev server on port 3000 keeps running. Changes made here for that:
+
+- `next.config.ts`: `NEXT_DIST_DIR` sets the build folder; the suite uses `.next-e2e`, so it never overwrites `.next`.
+- `.gitignore` and `eslint.config.mjs` ignore `.next-e2e/`.
+- `tsconfig.json`: Next.js adds `.next-e2e/types` to `include` on the first e2e build; that change is committed so runs don't modify the file.
+
+The tests find elements by their accessible names, so keep these stable (or update `e2e/helpers/ui.ts` and the specs when you change them):
+
+- Chat: the region / dialog "Chat with Nova", `#chat-input`, the "Send" button, "Nova is typing", `role="alert"` for errors, "Behind the reply" (the active node has `font-medium`)
+- Navigation: `nav` "Main" and "Main mobile", the "Ask Nova" and "Close chat" buttons
+- Orders: the "Find order by ID" input, "Change or cancel", "Ask Nova about this"
+- Cart: "Increase …", "Decrease …" and "Remove …" buttons named after the product, "Add to cart", "Checkout"
+- FAQs: the "Search FAQs" input, category `tab`s, question buttons with `aria-expanded`, "Ask Nova instead"
+- Support: the "Name", "Email", "Subject", "Related order" and "Message" fields, "Send to support"
+
+Run only the UI suite (from the repo root):
+
+```bash
+cd e2e
+npm install
+npx playwright install chromium   # or PW_CHANNEL=chrome to use an installed Chrome
+npx playwright test --project=ui  # also starts its own API; needs OPENAI_API_KEY in backend/.env
+npm run report                    # rewrite ../TEST_REPORT.md
+```
+
 ## Static build
 
 `STATIC_EXPORT=1 npm run build` writes a plain static site to `out/`.
