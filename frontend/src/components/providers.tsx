@@ -42,7 +42,7 @@ const greeting = (): ChatMessage => ({
 export function Providers({ children }: { children: React.ReactNode }) {
   const [cart, setCart] = useState<Cart | null>(null);
   const refresh = useCallback(async () => setCart(await api.getCart()), []);
-  useEffect(() => { api.getCart().then(setCart); }, []);
+  useEffect(() => { api.getCart().then(setCart).catch(() => {}); }, []); // offline: banner in the app shell
   const count = cart?.items.reduce((s, i) => s + i.quantity, 0) ?? 0;
 
   const [conversationId, setConversationId] = useState(() => "conv_" + uid());

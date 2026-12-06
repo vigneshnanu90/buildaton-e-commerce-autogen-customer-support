@@ -34,8 +34,9 @@ export default function AssistantHome() {
   const [faqs, setFaqs] = useState<Faq[] | null>(null);
 
   useEffect(() => {
-    api.listOrders(CUSTOMER.email).then((os) => setOrder(os.find((o) => o.status !== "delivered") ?? os[0]));
-    api.searchFaqs().then((f) => setFaqs(f.slice(0, 4)));
+    // Failures (backend down) are reported by the offline banner in the app shell.
+    api.listOrders(CUSTOMER.email).then((os) => setOrder(os.find((o) => o.status !== "delivered") ?? os[0] ?? null)).catch(() => {});
+    api.searchFaqs().then((f) => setFaqs(f.slice(0, 4))).catch(() => setFaqs([]));
   }, []);
 
   return (

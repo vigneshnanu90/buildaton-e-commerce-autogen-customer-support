@@ -32,7 +32,7 @@ def _send_gmail(ticket_id: str, req: EscalationRequest) -> None:
         f"{req.message}\n"
     )
     with smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=15) as smtp:
-        smtp.login(s.gmail_user, s.gmail_app_password)
+        smtp.login(s.gmail_user, s.gmail_app_password.replace(" ", ""))  # Google shows it as "abcd efgh ijkl mnop"
         smtp.send_message(msg)
 
 

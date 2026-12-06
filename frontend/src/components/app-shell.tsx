@@ -1,11 +1,13 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Bot, ChevronDown, CircleHelp, Headset, Home, MessageCircle, Package, ShoppingCart, Sparkles, X } from "lucide-react";
+import { Bot, ChevronDown, CloudOff, CircleHelp, Headset, Home, MessageCircle, Package, ShoppingCart, Sparkles, X } from "lucide-react";
 import { useCart, useChat } from "./providers";
 import { ChatPanel } from "./chat/chat-panel";
 import { USE_MOCK } from "@/lib/api";
+import { API_STATUS_EVENT } from "@/lib/api/http";
 import { CUSTOMER } from "@/lib/mock-data";
 
 export const NAV = [
@@ -19,6 +21,34 @@ export const NAV = [
 export function isActive(path: string, href: string) {
   const p = path.replace(/\/$/, "") || "/";
   return href === "/" ? p === "/" : p.startsWith(href);
+}
+
+// Shown when a request to the FastAPI backend fails at the network level (backend not started).
+function ApiOfflineBanner() {
+  const [offline, setOffline] = useState<string | null>(null);
+  useEffect(() => {
+    const on = (e: Event) => {
+      const { online, base } = (e as CustomEvent<{ online: boolean; base: string }>).detail;
+      setOffline(online ? null : base);
+    };
+    window.addEventListener(API_STATUS_EVENT, on);
+    return () => window.removeEventListener(API_STATUS_EVENT, on);
+  }, []);
+  if (!offline) return null;
+  return (
+    <div role="alert" className="border-b border-amber/30 bg-amber/10">
+      <div className="mx-auto flex max-w-[1400px] flex-wrap items-center gap-3 px-4 py-2.5 text-sm text-amber sm:px-6">
+        <CloudOff className="size-4 shrink-0" />
+        <span className="flex-1">
+          Can&apos;t reach the support API at <code className="font-mono">{offline}</code>. Start the backend
+          (<code className="font-mono">uvicorn app.main:app --port 8000</code> in <code className="font-mono">backend/</code>), then retry.
+        </span>
+        <button onClick={() => window.location.reload()} className="rounded-full border border-amber/40 px-3 py-1 text-xs font-medium hover:bg-amber/10">
+          Retry
+        </button>
+      </div>
+    </div>
+  );
 }
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -71,6 +101,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </div>
       </header>
+      <ApiOfflineBanner />
 
       <main id="main" className="mx-auto w-full max-w-[1400px] flex-1 px-4 pb-24 pt-6 sm:px-6 md:pb-10">{children}</main>
 

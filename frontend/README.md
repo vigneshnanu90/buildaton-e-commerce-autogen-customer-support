@@ -17,6 +17,8 @@ npm install
 npm run dev        # http://localhost:3000
 ```
 
+Note: `three` is pinned to `0.182.x`. `@react-three/fiber` 9.x creates a `THREE.Clock`, which three r183+ deprecates with a console warning on every page load. Upgrade `three` once fiber 10 (which uses `THREE.Timer`) is stable.
+
 ## Structure
 
 ```
@@ -35,7 +37,7 @@ frontend/
 | `/orders`  | Order list, lookup by ID, product description, payment (method + status), tracking (carrier + number), ship-to address, timeline, actions that hand off to the chat |
 | `/cart`    | Cart with quantity/remove, add suggestions (synced with chat "add X to my cart") |
 | `/faqs`    | Vector search + category filter over the FAQ knowledge base, match %, answers learned from chat, index stats, "Ask Nova" fallback |
-| `/support` | Escalation form (→ Gmail via Support Agent) with a "Related order" list of your orders, ticket confirmation |
+| `/support` | Escalation form (→ Gmail via Support Agent) with a "Related order" list of your orders. After Send, the form becomes a "Form sent: ticket created" card with the ticket ID, subject and order, and says whether the email went out (status `sent`) or the ticket is queued |
 
 The chat follows you on every page through the "Ask Nova" drawer, and the conversation is kept.
 
@@ -88,6 +90,8 @@ All network access goes through `src/lib/api`:
 - `http.ts`: real `fetch` client (reads FastAPI's `detail` errors)
 - `mock.ts`: in-browser stand-in that imitates the Managing Agent's routing
 - `index.ts`: picks one by `NEXT_PUBLIC_USE_MOCK`
+
+If the backend isn't reachable (not started, wrong URL), requests fail with a clear `ApiError` instead of a bare "Failed to fetch", and a yellow banner under the header shows the API URL, the command to start it and a Retry button. Pages fall back to empty lists or loading placeholders instead of throwing errors.
 
 Start the backend (see `../backend/README.md`), then copy `.env.example` to `.env.local` and set `NEXT_PUBLIC_USE_MOCK=false` and `NEXT_PUBLIC_API_BASE_URL=http://localhost:8000`. Restart `npm run dev` after changing env files. The backend already allows CORS from `http://localhost:3000`.
 

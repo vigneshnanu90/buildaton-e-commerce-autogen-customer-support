@@ -10,11 +10,28 @@ export class ApiError extends Error {
   }
 }
 
+// Fired on window whenever reachability changes, so the app shell can show an "API offline" banner.
+export const API_STATUS_EVENT = "nova:api-status";
+let online: boolean | null = null;
+function setOnline(next: boolean) {
+  if (online === next || typeof window === "undefined") return;
+  online = next;
+  window.dispatchEvent(new CustomEvent(API_STATUS_EVENT, { detail: { online: next, base: BASE } }));
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${BASE}${path}`, {
-    ...init,
-    headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${BASE}${path}`, {
+      ...init,
+      headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
+    });
+  } catch {
+    // Network failure (backend not running, wrong URL, CORS): no HTTP status to report.
+    setOnline(false);
+    throw new ApiError(0, `Can't reach the NovaShop API at ${BASE}. Is the backend running?`);
+  }
+  setOnline(true);
   if (!res.ok) {
     let detail = res.statusText;
     try {

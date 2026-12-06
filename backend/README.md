@@ -191,7 +191,11 @@ Run it from the repo root: `cd e2e && npm install && npx playwright install chro
 
 ## Gmail escalation
 
-Set `GMAIL_USER`, `GMAIL_APP_PASSWORD` and optionally `SUPPORT_INBOX` in `.env`. `GMAIL_APP_PASSWORD` must be a Google App password, which needs 2-Step Verification on the account; your normal password won't work. With these set, tickets are emailed over SMTP and get status `sent`. Without them, or if sending fails, the ticket is still saved with status `queued`.
+Set `GMAIL_USER`, `GMAIL_APP_PASSWORD` and optionally `SUPPORT_INBOX` in `.env`. `GMAIL_APP_PASSWORD` must be a Google App password (16 letters, created at https://myaccount.google.com/apppasswords), which needs 2-Step Verification on the account. Your normal password won't work: Gmail closes the connection at login ("Connection unexpectedly closed"). Google shows the app password in groups of four; spaces are removed before login, so either form works.
+
+- With working credentials, tickets are emailed over SMTP and get status `sent`.
+- Without credentials, or if sending fails, the ticket is still saved with status `queued`, and the SMTP error is kept in the `error` column of `escalations.xlsx`. The UI's confirmation card says the email couldn't be sent instead of claiming it was.
+- On startup the API logs a warning if `GMAIL_APP_PASSWORD` doesn't look like an app password, so a wrong value shows up before the first ticket.
 
 ## Using it from the UI
 

@@ -7,6 +7,7 @@ Run:  uvicorn app.main:app --reload --port 8000   (docs at /docs)
 """
 
 import logging
+import re
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
@@ -32,6 +33,11 @@ async def lifespan(_: FastAPI):
         log.info("FAQ knowledge base: %d answers (%d learned), %d indexed with %s", s.total, s.learned, s.indexed, s.embedder)
     except Exception:
         log.exception("FAQ vector index not built; search falls back to keywords until it is")
+    settings = get_settings()
+    if settings.gmail_enabled and not re.fullmatch(r"[a-zA-Z]{16}", settings.gmail_app_password.replace(" ", "")):
+        log.warning("GMAIL_APP_PASSWORD doesn't look like a Gmail app password (16 letters). Gmail refuses the "
+                    "normal account password: create one at https://myaccount.google.com/apppasswords "
+                    "(needs 2-Step Verification). Until then escalation tickets are saved but not emailed.")
     yield
 
 

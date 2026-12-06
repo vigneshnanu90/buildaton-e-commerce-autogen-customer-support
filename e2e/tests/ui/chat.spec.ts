@@ -74,14 +74,16 @@ tc("UI-CHAT-04", "New question: 'added to the knowledge base' card, then visible
 
 tc("UI-CHAT-05", "Ask for a human, fill the form in the chat and send it", {
   type: "positive", req: ["REQ-UI", "REQ-GMAIL"],
-  expected: "Escalation form appears under the reply; after Send a ticket confirmation is shown and escalations.xlsx has the ticket",
+  expected: "Escalation form appears under the reply; after Send it becomes 'Form sent: ticket created' with the subject, and escalations.xlsx has the ticket",
 }, async ({ page }) => {
   const reply = await askNova(page, "I want to talk to a human");
   await expect(reply.getByRole("button", { name: "Send to support" })).toBeVisible();
   await reply.getByLabel("Subject").fill("Need help with my order");
   await reply.getByLabel("Message").fill("My parcel is late, please check.");
   await reply.getByRole("button", { name: "Send to support" }).click();
-  await expect(reply.getByText("Sent to our support team")).toBeVisible();
+  await expect(reply.getByText("Form sent: ticket created")).toBeVisible();
+  await expect(reply.getByText("Need help with my order")).toBeVisible();
+  await expect(reply.getByText(/email notification couldn.t be sent/)).toBeVisible(); // Gmail is off in the e2e run
   const ticketId = await reply.locator("span.font-mono").first().innerText();
   const rows = await readSheet("escalations.xlsx", "tickets");
   expect(rows.map((r) => r.ticket_id)).toContain(ticketId);

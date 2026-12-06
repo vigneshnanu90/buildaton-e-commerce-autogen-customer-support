@@ -55,3 +55,12 @@ To point the UI at the API, create `frontend/.env.local` with `NEXT_PUBLIC_USE_M
   ```
 
 - **Backend unit/integration tests:** `cd backend && pytest` (no API key needed; the agent tests replay scripted model replies).
+
+## Troubleshooting
+
+| Symptom | Cause and fix |
+|---|---|
+| uvicorn: `[WinError 10013] An attempt was made to access a socket…` | Port 8000 is already in use, usually by another uvicorn. Find it with `Get-NetTCPConnection -LocalPort 8000` and stop that process, or use `--port 8001` (and update `NEXT_PUBLIC_API_BASE_URL`). |
+| UI: yellow "Can't reach the support API" banner | The backend isn't running or `NEXT_PUBLIC_API_BASE_URL` is wrong. Start uvicorn, then press Retry. |
+| Escalation tickets stay `queued`, no email arrives | `GMAIL_APP_PASSWORD` isn't a Google App password. See "Gmail escalation" in [backend/README.md](backend/README.md). |
+| VS Code: `Import "autogen_agentchat…" could not be resolved` | VS Code is using another Python. [.vscode/settings.json](.vscode/settings.json) points it at `backend/.venv`; if you picked an interpreter before, run **Python: Select Interpreter** and choose `backend\.venv\Scripts\python.exe`. |

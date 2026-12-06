@@ -206,7 +206,7 @@ tc("UI-FAQ-04", "No matching FAQ offers to ask the assistant", {
 
 tc("UI-SUP-01", "Contact support form sends a ticket", {
   type: "positive", req: ["REQ-UI", "REQ-GMAIL"],
-  expected: "Pre-filled name/email; choose order NV558721, fill subject and message, Send -> confirmation with ticket id; row in escalations.xlsx",
+  expected: "Pre-filled name/email; choose order NV558721, fill subject and message, Send -> confirmation with ticket id, subject and order; row in escalations.xlsx",
 }, async ({ page }) => {
   await page.goto("/support");
   await expect(page.getByLabel("Name")).toHaveValue("Alex");
@@ -214,7 +214,8 @@ tc("UI-SUP-01", "Contact support form sends a ticket", {
   await page.getByLabel(/Related order/).selectOption("NV558721");
   await page.getByLabel("Message").fill("The backpack strap is torn.");
   await page.getByRole("button", { name: "Send to support" }).click();
-  await expect(page.getByText("Sent to our support team")).toBeVisible();
+  await expect(page.getByText("Form sent: ticket created")).toBeVisible();
+  await expect(page.getByText("Order: #NV558721")).toBeVisible();
   const rows = await readSheet("escalations.xlsx", "tickets");
   expect(rows).toHaveLength(1);
   expect(rows[0]).toMatchObject({ subject: "Damaged item", order_id: "NV558721", status: "queued" });
@@ -226,12 +227,12 @@ tc("UI-SUP-02", "Required fields and email format are enforced before sending", 
 }, async ({ page }) => {
   await page.goto("/support");
   await page.getByRole("button", { name: "Send to support" }).click();
-  await expect(page.getByText("Sent to our support team")).toHaveCount(0);
+  await expect(page.getByText("Form sent: ticket created")).toHaveCount(0);
   await page.getByLabel("Subject").fill("Help");
   await page.getByLabel("Message").fill("Something is wrong");
   await page.getByLabel("Email").fill("not-an-email");
   await page.getByRole("button", { name: "Send to support" }).click();
-  await expect(page.getByText("Sent to our support team")).toHaveCount(0);
+  await expect(page.getByText("Form sent: ticket created")).toHaveCount(0);
   expect(await page.getByLabel("Email").evaluate((el: HTMLInputElement) => el.validity.valid)).toBe(false);
   expect(await readSheet("escalations.xlsx", "tickets")).toHaveLength(0);
 });

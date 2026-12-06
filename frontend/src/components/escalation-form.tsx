@@ -6,13 +6,31 @@ import { api } from "@/lib/api";
 import { CUSTOMER } from "@/lib/mock-data";
 import type { EscalationTicket, Order } from "@/lib/types";
 
-export function TicketConfirmation({ ticket, compact = false }: { ticket: EscalationTicket; compact?: boolean }) {
+/** What the customer filled in, shown on the confirmation so it's clear the form above was sent. */
+type SentForm = { subject: string; order_id?: string };
+
+export function TicketConfirmation({ ticket, sent, compact = false }: { ticket: EscalationTicket; sent?: SentForm; compact?: boolean }) {
+  const emailed = ticket.status === "sent";
   return (
     <div className={`rounded-xl border border-mint/30 bg-mint/10 ${compact ? "p-3" : "p-5"}`}>
-      <p className="flex items-center gap-2 font-medium text-mint"><CheckCircle2 className="size-5" /> Sent to our support team</p>
-      <p className="mt-1.5 text-sm text-[#d8d6f5]">
-        Ticket <span className="font-mono font-semibold">{ticket.ticket_id}</span>. We emailed the team with your conversation and will reply {ticket.expected_response}.
+      <p className="flex items-center gap-2 font-medium text-mint">
+        <CheckCircle2 className="size-5" /> {sent ? "Form sent: ticket created" : "Ticket created for our support team"}
       </p>
+      {sent && (
+        <p className="mt-1.5 text-sm text-[#d8d6f5]">
+          <span className="text-muted">Subject:</span> {sent.subject}
+          {sent.order_id && <> · <span className="text-muted">Order:</span> #{sent.order_id}</>}
+        </p>
+      )}
+      <p className="mt-1.5 text-sm text-[#d8d6f5]">
+        Ticket <span className="font-mono font-semibold">{ticket.ticket_id}</span>.{" "}
+        {emailed
+          ? <>We emailed the team with your conversation and will reply {ticket.expected_response}.</>
+          : <>It&apos;s saved in our support queue with your conversation; the team will reply by email {ticket.expected_response}.</>}
+      </p>
+      {!emailed && (
+        <p className="mt-1.5 flex items-center gap-1.5 text-xs text-amber"><Mail className="size-3.5" /> The email notification couldn&apos;t be sent right now (status: queued).</p>
+      )}
     </div>
   );
 }
@@ -30,7 +48,7 @@ export function EscalationForm({ orderId, conversationId, compact = false, onSen
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
     setForm((f) => ({ ...f, [k]: e.target.value }));
 
-  if (ticket) return <TicketConfirmation ticket={ticket} compact={compact} />;
+  if (ticket) return <TicketConfirmation ticket={ticket} sent={{ subject: form.subject, order_id: form.order_id || undefined }} compact={compact} />;
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();

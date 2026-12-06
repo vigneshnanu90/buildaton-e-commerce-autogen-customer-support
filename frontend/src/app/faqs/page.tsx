@@ -21,7 +21,7 @@ function FaqView() {
   const [stats, setStats] = useState<KnowledgeStats | null>(null);
 
   useEffect(() => {
-    const t = setTimeout(() => api.searchFaqs(q).then(setFaqs), 200);
+    const t = setTimeout(() => api.searchFaqs(q).then(setFaqs).catch(() => setFaqs([])), 200);
     return () => clearTimeout(t);
   }, [q]);
   useEffect(() => { api.faqStats().then(setStats).catch(() => setStats(null)); }, []);

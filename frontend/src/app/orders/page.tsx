@@ -20,7 +20,7 @@ function OrdersView() {
   const [lookupError, setLookupError] = useState<string | null>(null);
   const selectedId = params.get("id");
 
-  useEffect(() => { api.listOrders(CUSTOMER.email).then(setOrders); }, []);
+  useEffect(() => { api.listOrders(CUSTOMER.email).then(setOrders).catch(() => setOrders([])); }, []);
   const selected = orders?.find((o) => o.order_id === selectedId) ?? orders?.[0] ?? null;
 
   const lookup = async (e: React.FormEvent) => {
