@@ -27,6 +27,11 @@ class Settings(BaseSettings):
     openai_base_url: str = ""  # optional: Azure/OpenAI-compatible gateway
     chat_history_turns: int = 10  # user+assistant pairs kept per conversation
 
+    # FAQ RAG: "openai" embeddings (text-embedding-3-small) or an offline "hash" embedder;
+    # "auto" = openai when OPENAI_API_KEY is set.
+    rag_embeddings: Literal["auto", "openai", "hash"] = "auto"
+    openai_embedding_model: str = "text-embedding-3-small"
+
     gmail_user: str = ""
     gmail_app_password: str = ""
     support_inbox: str = ""
@@ -59,6 +64,14 @@ class Settings(BaseSettings):
     @property
     def use_agents(self) -> bool:
         return self.chat_engine == "agents" or (self.chat_engine == "auto" and bool(self.openai_api_key))
+
+    @property
+    def vector_db_dir(self) -> Path:
+        return self.resolved_data_dir / "vector_db"
+
+    @property
+    def learned_faqs_path(self) -> Path:
+        return self.faqs_dir / "learned_faq.md"
 
     @property
     def gmail_enabled(self) -> bool:

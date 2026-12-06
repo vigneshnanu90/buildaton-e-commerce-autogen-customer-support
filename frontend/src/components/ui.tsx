@@ -20,7 +20,7 @@ export function StatusPill({ status }: { status: OrderStatus }) {
 
 const AGENT_LABEL: Record<AgentName, string> = { managing: "Managing Agent", order: "Order Agent", support: "Support Agent" };
 const TOOL_LABEL: Record<AgentTool, string> = {
-  router: "routing", cart: "cart", orders_xlsx: "order records", faq_docs: "FAQ docs", gmail_escalation: "Gmail escalation",
+  router: "routing", cart: "cart", orders_xlsx: "order records", faq_docs: "FAQ knowledge base", gmail_escalation: "Gmail escalation",
 };
 const AGENT_STYLE: Record<AgentName, string> = {
   managing: "border-violet/40 text-[#c9bcff]",
@@ -35,6 +35,17 @@ export function AgentBadge({ agent, tool }: { agent: AgentName; tool?: AgentTool
       {AGENT_LABEL[agent]}{tool && tool !== "router" ? <span className="text-muted">· {TOOL_LABEL[tool]}</span> : null}
     </span>
   );
+}
+
+/** Vector similarity of a FAQ to the question, e.g. "87% match". */
+export function MatchChip({ score, match }: { score: number; match?: "strong" | "weak" | "none" | null }) {
+  const tone = match === "strong" || (!match && score >= 0.6) ? "bg-mint/15 text-mint" : "bg-amber/15 text-amber";
+  return <span title="Cosine similarity from the vector search" className={`rounded-full px-2 py-0.5 text-[10.5px] font-medium ${tone}`}>{Math.round(score * 100)}% match</span>;
+}
+
+/** Marks an FAQ the Support Agent added to the knowledge base from a chat answer. */
+export function LearnedChip() {
+  return <span title="Answer added to the knowledge base from a chat" className="rounded-full border border-mint/40 px-2 py-0.5 text-[10.5px] font-medium text-mint">Learned from chat</span>;
 }
 
 export function SectionTitle({ eyebrow, title, sub }: { eyebrow?: string; title: string; sub?: string }) {

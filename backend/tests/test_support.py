@@ -1,7 +1,8 @@
 def test_faqs_all_and_search(client):
-    assert len(client.get("/api/faqs").json()) == 8
-    hits = client.get("/api/faqs", params={"q": "refund"}).json()
+    assert len(client.get("/api/faqs").json()) == 50
+    hits = client.get("/api/faqs", params={"q": "when will I receive my refund"}).json()
     assert hits[0]["category"] == "Payments" and hits[0]["source"] == "payments_faq.md"
+    assert 0 < hits[0]["score"] <= 1
     assert all(f["category"] == "Shipping" for f in client.get("/api/faqs", params={"category": "Shipping"}).json())
 
 

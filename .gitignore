@@ -25,3 +25,6 @@ Thumbs.db
 
 # Windows shortcuts
 *.lnk
+
+# FAQ vector index (rebuilt automatically from backend/data/faqs/*.md)
+backend/data/vector_db/

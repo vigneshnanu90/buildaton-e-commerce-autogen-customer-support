@@ -7,13 +7,14 @@ or {"error": "..."} that the agent can explain to the customer.
 
 import json
 from collections.abc import Callable
-from typing import Any
+from typing import Literal, Any
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
 from app.config import get_settings
 from app.errors import ConflictError, NotFoundError, StoreUnavailableError
 from app.schemas.escalations import EscalationRequest
+from app.schemas.faqs import FaqCategory, FaqCreate
 from app.schemas.orders import Order, OrderCreate, OrderUpdate
 from app.services import cart_service, catalog_service, escalation_service, faq_service, orders_service
 from app.services.orders_service import AFTER_SHIPPING_ADDRESS, AFTER_SHIPPING_CANCEL
@@ -52,7 +53,7 @@ def _dump(value: Any) -> Any:
 def _run(action: Callable[[], Any]) -> str:
     try:
         return json.dumps(_dump(action()), ensure_ascii=False)
-    except (NotFoundError, ConflictError, StoreUnavailableError) as e:
+    except (NotFoundError, ConflictError, StoreUnavailableError, ValidationError) as e:
         return json.dumps({"error": str(e)})
 
 
@@ -141,11 +142,58 @@ def _cart_item_id(item: str) -> str:
     raise NotFoundError(f"'{item}' is not in the cart")
 
 
-# ---- Support Agent: FAQ documents + Gmail escalation ----------------------------------------
+# ---- Support Agent: FAQ knowledge base (RAG) + Gmail escalation -----------------------------
+
+NEXT_STEP = {
+    "strong": "matches[0] answers it: answer from it, then call record_answer with based_on=\"faq\".",
+    "weak": ("Related FAQs only. If matches[0] answers exactly what was asked, answer from it (based_on=\"faq\"). "
+             "Otherwise it is a NEW question: answer from general shopping knowledge (based_on="
+             "\"general_knowledge\") or, if it needs a NovaShop fact you don't have, use based_on=\"unknown\"."),
+    "none": ("NEW question. Answer from general shopping knowledge (based_on=\"general_knowledge\") or, if it "
+             "needs a NovaShop fact you don't have, use based_on=\"unknown\"."),
+}
+
 
 def search_faqs(query: str) -> str:
-    """Search the store's FAQ documents (orders, shipping, returns, payments, cart, account). Returns the best matches."""
-    return _run(lambda: faq_service.search_faqs(query, limit=3))
+    """Semantic search in the store's FAQ knowledge base (vector store). Pass the customer's question
+    in their own words. Returns the closest FAQs with similarity scores and a verdict:
+    match = "strong" (answer from it), "weak" (related, maybe not the same question) or "none"."""
+    def action():
+        matches, embedder = faq_service.semantic_search(query, k=3)
+        best = matches[0].score if matches else 0.0
+        verdict = "strong" if best >= embedder.strong_match else "weak" if best >= embedder.weak_match else "none"
+        return {
+            "match": verdict, "best_score": best, "embedder": embedder.name,
+            "matches": [m.model_dump() for m in matches if (m.score or 0) >= embedder.weak_match],
+            "next_step": NEXT_STEP[verdict],
+        }
+    return _run(action)
+
+
+AnswerBasis = Literal["faq", "general_knowledge", "unknown"]
+
+
+def record_answer(question: str, answer: str, based_on: AnswerBasis, category: FaqCategory) -> str:
+    """Call once for every customer question, after search_faqs and before you reply. It records what your
+    answer is based on; general-knowledge answers are added to the FAQ knowledge base (vector store) so
+    the next customer gets them from search_faqs.
+    based_on: "faq" = a returned FAQ answers it; "general_knowledge" = a general shopping answer that
+    contains no NovaShop-specific facts (no prices, fees, time limits, locations or policies not in the
+    FAQs); "unknown" = it needs a NovaShop fact you don't have.
+    question: the customer's question in general form (no names, order IDs or personal data)."""
+    if based_on == "faq":
+        return json.dumps({"based_on": based_on, "saved": False, "next_step": "Reply with the FAQ answer."})
+    if based_on == "unknown":
+        return json.dumps({"based_on": based_on, "saved": False, "next_step": (
+            "Don't guess. Tell the customer you can't confirm that, then call show_escalation_form so the "
+            "support team can answer by email.")})
+
+    def action():
+        result = faq_service.add_learned_faq(FaqCreate(question=question, answer=answer, category=category))
+        return {**result.model_dump(), "based_on": based_on, "saved": result.created,
+                "next_step": "Reply with your answer." if result.created
+                else "An equivalent FAQ already exists: reply with that FAQ's answer."}
+    return _run(action)
 
 
 def show_escalation_form(order_id: str | None = None, reason: str | None = None) -> str:
@@ -169,13 +217,14 @@ def escalate_to_human(subject: str, message: str, order_id: str | None = None) -
 
 ORDER_TOOLS = [get_order, list_my_orders, place_order, update_shipping_address, cancel_order,
                view_cart, list_products, add_to_cart, set_cart_quantity, remove_from_cart]
-SUPPORT_TOOLS = [search_faqs, show_escalation_form, escalate_to_human]
+SUPPORT_TOOLS = [search_faqs, record_answer, show_escalation_form, escalate_to_human]
 
 # Which data source each tool uses (shown in the UI's "Behind the reply" trace).
 TOOL_SOURCE = {
     **{f.__name__: "orders_xlsx" for f in (get_order, list_my_orders, place_order, update_shipping_address, cancel_order)},
     **{f.__name__: "cart" for f in (view_cart, list_products, add_to_cart, set_cart_quantity, remove_from_cart)},
     "search_faqs": "faq_docs",
+    "record_answer": "faq_docs",
     "show_escalation_form": "gmail_escalation",
     "escalate_to_human": "gmail_escalation",
 }

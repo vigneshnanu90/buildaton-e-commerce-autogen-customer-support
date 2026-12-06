@@ -12,6 +12,7 @@ export const ENDPOINTS = {
   cart: "/api/cart",                                   // GET   -> Cart                      (Order Agent, cart)
   cartItems: "/api/cart/items",                        // POST  {product_id, quantity} -> Cart (append)
   cartItem: (id: string) => `/api/cart/items/${encodeURIComponent(id)}`, // PUT {quantity} / DELETE -> Cart
+  faqStats: "/api/faqs/stats",                        // GET   -> KnowledgeStats         (vector index size)
   faqs: "/api/faqs",                                   // GET   ?q= -> Faq[]                 (Support Agent, FAQ docs)
   escalations: "/api/escalations",                     // POST  EscalationRequest -> EscalationTicket (Gmail)
 } as const;

@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { ChevronRight, FileText } from "lucide-react";
+import { ChevronRight, DatabaseZap, FileText } from "lucide-react";
 import type { ChatAttachment } from "@/lib/types";
 import { money } from "@/lib/format";
-import { StatusPill } from "../ui";
+import { LearnedChip, MatchChip, StatusPill } from "../ui";
 import { OrderTimeline } from "../order-timeline";
 import { EscalationForm, TicketConfirmation } from "../escalation-form";
 import { useChat } from "../providers";
@@ -45,20 +45,59 @@ export function Attachment({ a }: { a: ChatAttachment }) {
           <Link href="/cart" className="mt-2 block text-center text-sm text-violet hover:underline">Open cart</Link>
         </div>
       );
-    case "faq":
+    case "faq": {
+      const top = a.faqs[0];
+      if (a.used === false) // the agent answered from general knowledge: these FAQs are only related
+        return (
+          <div className="rounded-xl border border-line bg-white/[0.03] p-3">
+            <p className="mb-1.5 flex items-center gap-1.5 text-xs text-muted">
+              <FileText className="size-3.5" /> Related in the knowledge base (didn&apos;t cover this question)
+            </p>
+            <ul className="space-y-1">
+              {a.faqs.map((f) => (
+                <li key={f.id} className="flex items-center gap-2">
+                  <Link href={`/faqs?open=${f.id}`} className="text-sm text-[#c9bcff] hover:underline">{f.question}</Link>
+                  {f.score != null && <span className="text-[10.5px] text-muted">{Math.round(f.score * 100)}%</span>}
+                </li>
+              ))}
+            </ul>
+          </div>
+        );
       return (
         <div className="rounded-xl border border-line bg-white/[0.03] p-3">
-          <p className="mb-1.5 flex items-center gap-1.5 text-xs text-muted"><FileText className="size-3.5" /> From {a.faqs[0].source}</p>
+          <p className="mb-1.5 flex flex-wrap items-center gap-1.5 text-xs text-muted">
+            <FileText className="size-3.5" /> {a.retrieval === "vector" ? "Retrieved from the knowledge base" : "From"} · {top.source}
+            {top.score != null && <MatchChip score={top.score} match={a.match} />}
+            {top.origin === "learned" && <LearnedChip />}
+          </p>
+          <Link href={`/faqs?open=${top.id}`} className="text-sm text-[#c9bcff] hover:underline">{top.question}</Link>
           {a.faqs.length > 1 && (
             <>
               <p className="mt-2 text-xs text-muted">Related</p>
               <ul className="mt-1 space-y-1">
                 {a.faqs.slice(1).map((f) => (
-                  <li key={f.id}><Link href={`/faqs?open=${f.id}`} className="text-sm text-[#c9bcff] hover:underline">{f.question}</Link></li>
+                  <li key={f.id} className="flex items-center gap-2">
+                    <Link href={`/faqs?open=${f.id}`} className="text-sm text-[#c9bcff] hover:underline">{f.question}</Link>
+                    {f.score != null && <span className="text-[10.5px] text-muted">{Math.round(f.score * 100)}%</span>}
+                  </li>
                 ))}
               </ul>
             </>
           )}
+        </div>
+      );
+    }
+    case "knowledge_saved":
+      return (
+        <div className="rounded-xl border border-mint/40 bg-mint/[0.06] p-3">
+          <p className="flex items-center gap-1.5 text-xs font-medium text-mint">
+            <DatabaseZap className="size-3.5" /> {a.created ? "New answer added to the FAQ knowledge base" : "Already in the FAQ knowledge base"}
+          </p>
+          <p className="mt-1.5 text-sm font-medium">{a.faq.question}</p>
+          <p className="mt-1 text-xs text-muted">
+            {a.faq.category} · {a.created ? "embedded into the vector store; the next customer who asks gets this answer from RAG" : "nothing new was added"}
+          </p>
+          <Link href={`/faqs?open=${a.faq.id}`} className="mt-2 inline-block text-xs text-[#c9bcff] hover:underline">View in Help center</Link>
         </div>
       );
     case "escalation_form":

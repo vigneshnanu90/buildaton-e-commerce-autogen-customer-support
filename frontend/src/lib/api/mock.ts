@@ -130,6 +130,10 @@ export const mockApi: SupportApi = {
     return clone(recalc(cart));
   },
   async searchFaqs(q = "") { await delay(200); return clone(searchFaqs(q)); },
+  async faqStats() {
+    await delay(150);
+    return { total: FAQS.length, documents: FAQS.length, learned: 0, indexed: 0, embedder: "mock (keyword search)", vector_store: "none" };
+  },
   async escalate() {
     await delay(900);
     return { ticket_id: "ESC-" + Math.floor(100000 + Math.random() * 900000), status: "sent", channel: "gmail",

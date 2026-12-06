@@ -8,6 +8,10 @@ openpyxl>=3.1
 autogen-agentchat==0.7.5
 autogen-ext[openai]==0.7.5
 
+# FAQ RAG (vector store). protobuf pinned for autogen-core; pip then picks compatible otel packages.
+chromadb==1.5.9
+protobuf~=5.29.3
+
 # tests
 pytest>=8
 httpx2  # test client for starlette >=1.x

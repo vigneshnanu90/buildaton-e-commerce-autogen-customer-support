@@ -42,12 +42,27 @@ export interface Cart {
   currency: string;
 }
 
+export type FaqCategory = "Orders" | "Shipping" | "Returns" | "Payments" | "Cart" | "Account" | "Products";
+
 export interface Faq {
   id: string;
-  category: "Orders" | "Shipping" | "Returns" | "Payments" | "Cart" | "Account";
+  category: FaqCategory;
   question: string;
   answer: string;
   source: string; // which FAQ document the answer came from
+  origin?: "document" | "learned"; // "learned" = the Support Agent added it from a chat answer
+  learned_at?: string | null;
+  score?: number | null; // vector similarity to the search query (0-1), only in searches
+}
+
+/** Size of the FAQ knowledge base and its vector index (RAG). */
+export interface KnowledgeStats {
+  total: number;
+  documents: number;
+  learned: number;
+  indexed: number;
+  embedder: string;
+  vector_store: string;
 }
 
 export interface EscalationRequest {
@@ -71,7 +86,8 @@ export interface EscalationTicket {
 export type ChatAttachment =
   | { type: "order"; order: Order }
   | { type: "cart"; cart: Cart }
-  | { type: "faq"; faqs: Faq[] }
+  | { type: "faq"; faqs: Faq[]; match?: "strong" | "weak" | "none" | null; retrieval?: "vector" | "keyword" | null; used?: boolean }
+  | { type: "knowledge_saved"; faq: Faq; created: boolean }
   | { type: "escalation_form"; order_id?: string }
   | { type: "escalation_ticket"; ticket: EscalationTicket };
 

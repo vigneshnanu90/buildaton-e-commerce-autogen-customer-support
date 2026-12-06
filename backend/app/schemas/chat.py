@@ -23,7 +23,17 @@ class CartAttachment(BaseModel):
 
 class FaqAttachment(BaseModel):
     type: Literal["faq"] = "faq"
-    faqs: list[Faq]
+    faqs: list[Faq]  # with similarity scores when they came from a vector search
+    match: Literal["strong", "weak", "none"] | None = None  # RAG verdict for the best match
+    retrieval: Literal["vector", "keyword"] | None = None
+    used: bool = True  # False when the agent's answer didn't come from these FAQs (they're only related)
+
+
+class KnowledgeSavedAttachment(BaseModel):
+    """A new question/answer the Support Agent added to the FAQ knowledge base."""
+    type: Literal["knowledge_saved"] = "knowledge_saved"
+    faq: Faq
+    created: bool  # False = an equivalent question already existed, nothing added
 
 
 class EscalationFormAttachment(BaseModel):
@@ -37,7 +47,8 @@ class EscalationTicketAttachment(BaseModel):
 
 
 ChatAttachment = Annotated[
-    OrderAttachment | CartAttachment | FaqAttachment | EscalationFormAttachment | EscalationTicketAttachment,
+    OrderAttachment | CartAttachment | FaqAttachment | EscalationFormAttachment | EscalationTicketAttachment
+    | KnowledgeSavedAttachment,
     Field(discriminator="type"),
 ]
 

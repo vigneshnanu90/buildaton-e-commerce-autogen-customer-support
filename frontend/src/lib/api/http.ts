@@ -1,4 +1,4 @@
-import type { Cart, ChatRequest, ChatResponse, EscalationRequest, EscalationTicket, Faq, Order } from "../types";
+import type { Cart, ChatRequest, ChatResponse, EscalationRequest, EscalationTicket, Faq, KnowledgeStats, Order } from "../types";
 import { ENDPOINTS } from "./endpoints";
 import type { SupportApi } from "./index";
 
@@ -39,6 +39,7 @@ export const httpApi: SupportApi = {
     request<Cart>(ENDPOINTS.cartItem(item_id), { method: "PUT", body: json({ quantity }) }),
   removeCartItem: (item_id) => request<Cart>(ENDPOINTS.cartItem(item_id), { method: "DELETE" }),
   searchFaqs: (q = "") => request<Faq[]>(`${ENDPOINTS.faqs}?q=${encodeURIComponent(q)}`),
+  faqStats: () => request<KnowledgeStats>(ENDPOINTS.faqStats),
   escalate: (req: EscalationRequest) =>
     request<EscalationTicket>(ENDPOINTS.escalations, { method: "POST", body: json(req) }),
 };

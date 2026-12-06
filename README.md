@@ -4,14 +4,14 @@ A multi-agent customer support assistant for an online store.
 
 ```
 UI (Next.js) ──► FastAPI ──► Managing Agent ──┬─► Order Agent   → cart queries (append) · order queries (.xlsx)
-                                              └─► Support Agent → FAQ documents · Gmail escalation
+                                              └─► Support Agent → FAQ knowledge base (RAG, ChromaDB) · Gmail escalation
 ```
 
 ## Repository layout
 
 ```
 frontend/   Next.js 16 UI (chat, orders, cart, FAQs, escalation). See frontend/README.md
-backend/    FastAPI + AutoGen agents on xlsx + FAQ documents. See backend/README.md
+backend/    FastAPI + AutoGen agents on xlsx + a FAQ vector store (RAG). See backend/README.md
 ```
 
 ## Run

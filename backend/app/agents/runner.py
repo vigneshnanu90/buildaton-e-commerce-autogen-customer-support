@@ -23,7 +23,7 @@ from app.config import get_settings
 from app.schemas.cart import Cart
 from app.schemas.chat import (
     CartAttachment, ChatRequest, ChatResponse, EscalationFormAttachment, EscalationTicketAttachment,
-    FaqAttachment, OrderAttachment,
+    FaqAttachment, KnowledgeSavedAttachment, OrderAttachment,
 )
 from app.schemas.escalations import EscalationTicket
 from app.schemas.faqs import Faq
@@ -78,6 +78,14 @@ conversations = ConversationStore()
 
 # ---- run -> ChatResponse ----------------------------------------------------------------------
 
+def _json(content: str) -> dict:
+    try:
+        data = json.loads(content)
+    except json.JSONDecodeError:
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
 def _attachment(tool: str, content: str):
     try:
         data = json.loads(content)
@@ -92,8 +100,11 @@ def _attachment(tool: str, content: str):
             return [OrderAttachment(order=Order.model_validate(o)) for o in data[:3]]
         if tool in ("view_cart", "add_to_cart", "set_cart_quantity", "remove_from_cart"):
             return [CartAttachment(cart=Cart.model_validate(data))]
-        if tool == "search_faqs" and data:
-            return [FaqAttachment(faqs=[Faq.model_validate(f) for f in data])]
+        if tool == "search_faqs" and data.get("matches"):
+            return [FaqAttachment(faqs=[Faq.model_validate(f) for f in data["matches"]],
+                                  match=data["match"], retrieval="vector")]
+        if tool == "record_answer" and data.get("faq"):
+            return [KnowledgeSavedAttachment(faq=Faq.model_validate(data["faq"]), created=data["created"])]
         if tool == "show_escalation_form":
             return [EscalationFormAttachment(order_id=data.get("order_id"))]
         if tool == "escalate_to_human":
@@ -108,6 +119,7 @@ def _to_response(messages) -> ChatResponse:
     last_tool: str | None = None
     attachments: dict[str, object] = {}  # one card per kind (orders by id); later results win
     reply, speaker = None, MANAGING
+    answered_from_faq = True
 
     for m in messages:
         if m.source in AGENT_LABEL and (not route or route[-1] != m.source):
@@ -117,6 +129,8 @@ def _to_response(messages) -> ChatResponse:
                 if result.is_error or result.name.startswith("transfer_to_"):  # handoffs aren't data tools
                     continue
                 last_tool = result.name
+                if result.name == "record_answer":
+                    answered_from_faq = _json(result.content).get("based_on") == "faq"
                 for a in _attachment(result.name, result.content):
                     key = f"order:{a.order.order_id}" if a.type == "order" else a.type
                     attachments.pop(key, None)
@@ -126,6 +140,8 @@ def _to_response(messages) -> ChatResponse:
         elif isinstance(m, HandoffMessage):
             speaker = m.target
 
+    if not answered_from_faq and "faq" in attachments:  # the FAQs shown were only related, not the answer
+        attachments["faq"] = attachments["faq"].model_copy(update={"used": False})
     source = TOOL_SOURCE.get(last_tool) if last_tool else None
     if source is None and speaker == MANAGING:
         source = "router"

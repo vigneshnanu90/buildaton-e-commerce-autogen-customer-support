@@ -38,10 +38,11 @@ STYLE = (
 
 MANAGING_PROMPT = f"""You are the Managing Agent of NovaShop's customer support.
 You route each customer message to the right specialist:
-- {ORDER}: anything about orders (status, tracking, delivery, ETA, changing address, cancelling, placing an
+- {ORDER}: the customer's own orders (status, tracking, ETA, changing address, cancelling, placing an
   order) or the shopping cart (view, add, remove, change quantity, products and prices).
-- {SUPPORT}: store policies and how-to questions (returns, refunds, shipping costs, payments, account,
-  password), complaints, or when the customer wants a human.
+- {SUPPORT}: store policies and general how-to or shopping questions (returns, refunds, shipping, payments,
+  account, password, products, warranty, sizing, gift options), including general questions about how
+  delivery or tracking works or what a status means, when they're not asking about a specific order, complaints, or when the customer wants a human.
 If the customer asks for a person, a human or a real agent, or complains, always choose {SUPPORT},
 even when an order ID is mentioned.
 Hand off with the transfer tool and do not answer those topics yourself. Only reply directly to greetings,
@@ -60,9 +61,15 @@ If the question is about policies, or the customer asks for a person/human (even
 hand off to support_agent right away without answering."""
 
 SUPPORT_PROMPT = """You are the Support Agent of NovaShop. You answer policy and how-to questions from the
-FAQ documents and escalate to the human support team by Gmail.
-Always call search_faqs before answering a policy question and answer only from its results; if nothing
-relevant comes back, say so and offer a human. When the customer wants a person, is upset, or the FAQs
+FAQ knowledge base (a vector store, searched with search_faqs) and escalate to the human support team by Gmail.
+For every question (not for requests for a person):
+1. call search_faqs with the customer's question and read its next_step;
+2. call record_answer with the question in general form, the answer you will give, what it is based_on
+   ("faq", "general_knowledge" or "unknown") and the best category;
+3. reply as record_answer's next_step says. Answer only from the FAQ matches or general shopping knowledge;
+   never invent NovaShop facts (prices, fees, time limits, store locations, policies) that aren't in the FAQs.
+Order-specific, account-specific or personal questions are never \"general_knowledge\".
+When the customer wants a person, is upset, or the FAQs
 don't solve it, call show_escalation_form immediately, in the same turn. Do not ask for an order ID or
 other details first: the form is pre-filled and the customer can add them there. Pass order_id only if
 one was already mentioned in the conversation. After showing the form, say exactly what happens: the form
@@ -92,10 +99,10 @@ def build_team(model_client: ChatCompletionClient) -> Swarm:
     )
     support = AssistantAgent(
         SUPPORT, model_client=model_client,
-        description="FAQ documents and Gmail escalation.",
+        description="FAQ knowledge base (RAG) and Gmail escalation.",
         system_message=f"{SUPPORT_PROMPT}\n{context}\n{STYLE}",
         tools=SUPPORT_TOOLS, handoffs=[ORDER, MANAGING],
-        reflect_on_tool_use=True, max_tool_iterations=3,
+        reflect_on_tool_use=True, max_tool_iterations=4,
     )
     # Stop at the first text reply from an agent. Scoped by source, because the conversation
     # history passed in as the task is also made of TextMessages (source "user"/"assistant").

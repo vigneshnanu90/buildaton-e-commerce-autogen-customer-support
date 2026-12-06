@@ -2,7 +2,7 @@
 
 ```
 UI ──► FastAPI ──► Managing Agent ──┬─► Order Agent   → cart (append) · orders (.xlsx)
-                                    └─► Support Agent → FAQ documents · Gmail escalation
+                                    └─► Support Agent → FAQ knowledge base (RAG: ChromaDB) · Gmail escalation
 ```
 
 The API stores its data in Excel workbooks and Markdown FAQ documents in `data/`. The services in `app/services/` are plain Python functions with no FastAPI code. In phase 3, the AutoGen agents will call them directly as tools.
@@ -34,13 +34,16 @@ backend/
     schemas/           Pydantic models = frontend/src/lib/types.ts
     storage/           xlsx_store.py (sheet = table, per-file lock, atomic save), stores.py (workbook layouts)
     services/          orders, cart, catalog, faq, escalation, chat (picks agents or rules)
+    rag/               embeddings.py (OpenAI / offline hash), vector_store.py (ChromaDB index of the FAQs)
     agents/            team.py (Swarm + prompts), tools.py, runner.py (run → ChatResponse), rules_router.py
     routers/           HTTP layer only
   data/
     orders.xlsx        sheets: orders · order_events (timeline) · catalog
     cart.xlsx          sheets: cart (current items) · cart_log (append-only history)
     escalations.xlsx   sheet: tickets
-    faqs/*.md          FAQ documents ("Category:" line + "## question" sections)
+    faqs/*.md          FAQ documents ("Category:" line + "## question" sections), 50 sample FAQs in 7 categories
+    faqs/learned_faq.md answers the Support Agent learned from chat (created on first save)
+    vector_db/         ChromaDB index, rebuilt from the documents (git-ignored)
   scripts/seed_data.py
   tests/
 ```
@@ -62,7 +65,10 @@ backend/
 | DELETE | `/api/cart/items/{item_id}` | | `Cart` | |
 | DELETE | `/api/cart` | | `Cart` | empties the cart |
 | GET | `/api/catalog` | | `Product[]` | catalog sheet |
-| GET | `/api/faqs` | `?q=&category=` | `Faq[]` best match first | Support · faqs/*.md |
+| GET | `/api/faqs` | `?q=&category=` | `Faq[]` | all FAQs, or vector search (best first, with `score`) |
+| GET | `/api/faqs/stats` | | `KnowledgeStats` | answers, learned, indexed, embedder |
+| POST | `/api/faqs` | `{question, answer, category}` | `FaqSaveResult` (201) | adds a learned FAQ unless an equivalent question exists |
+| DELETE | `/api/faqs/{faq_id}` | | `Faq` | learned FAQs only (409 for document FAQs) |
 | POST | `/api/escalations` | `{name, email, subject, message, order_id?, conversation_id?}` | `EscalationTicket` (201) | Support · Gmail |
 | GET | `/api/escalations` | `?email=` | `EscalationTicket[]` | escalations.xlsx |
 | GET | `/api/escalations/{ticket_id}` | | `EscalationTicket` | escalations.xlsx |
@@ -94,7 +100,7 @@ curl -X POST localhost:8000/api/chat -H "Content-Type: application/json" -d '{"c
 Managing Agent ──┬─► Order Agent   tools: get_order, list_my_orders, place_order, update_shipping_address,
    (router)      │                        cancel_order, view_cart, list_products, add_to_cart,
                  │                        set_cart_quantity, remove_from_cart
-                 └─► Support Agent tools: search_faqs, show_escalation_form, escalate_to_human
+                 └─► Support Agent tools: search_faqs, record_answer, show_escalation_form, escalate_to_human
 ```
 
 - **Team:** an AutoGen `Swarm` (autogen-agentchat 0.7.5) with three `AssistantAgent`s on OpenAI, defined in [app/agents/team.py](app/agents/team.py).
@@ -121,6 +127,26 @@ OPENAI_MODEL=gpt-4.1-mini        # default; any OpenAI chat model with tool call
 Check which one is active at `GET /api/chat/engine`.
 
 The tests in `tests/test_agents.py` run the real team, handoffs, tools and xlsx writes with AutoGen's `ReplayChatCompletionClient`, which replays scripted model replies, so they need no API key and cost nothing.
+
+## FAQ knowledge base (RAG)
+
+The Support Agent answers from a vector store, and adds answers to new questions to it.
+
+```
+data/faqs/*.md ──embed──► ChromaDB (data/vector_db) ◄── search_faqs(question) ── Support Agent
+      ▲                                                                              │
+      └──────────── learned_faq.md ◄── record_answer(based_on="general_knowledge") ──┘
+```
+
+- **Why vectors, not a knowledge graph:** FAQs are independent question/answer pairs with no entities or relations to traverse. The hard part is matching wording ("money back" ~ "refund"), which is what embeddings do well.
+- **Source of truth:** the Markdown documents. Each FAQ gets two vectors, the question alone and question + answer; a search keeps the best score per FAQ. The index syncs by content hash, so editing a document re-embeds only what changed.
+- **Embeddings:** `text-embedding-3-small` when `OPENAI_API_KEY` is set, otherwise an offline hashing embedder (word overlap only; used in tests). Each has its own thresholds; for OpenAI: strong match >= 0.60, related >= 0.40, duplicate question >= 0.78.
+- **Agent flow:** for every question the Support Agent calls `search_faqs` (returns the matches, a `strong`/`weak`/`none` verdict and a next step), then `record_answer` saying what its answer is based on:
+  - `faq`: answered from a match; nothing is saved.
+  - `general_knowledge`: a general shopping answer with no invented NovaShop facts; it is appended to `learned_faq.md` and embedded, so the next customer gets it from the vector store. Equivalent questions aren't saved twice.
+  - `unknown`: it needs a store fact the agent doesn't have; nothing is saved and the escalation form is shown.
+- **In the UI:** the chat shows a "Retrieved from the knowledge base · N% match" card (with "Learned from chat" for learned answers) or a "New answer added to the FAQ knowledge base" card, and the "Behind the reply" panel shows the RAG step. The FAQ page lists learned answers first and shows the index stats.
+- Delete a wrong learned answer with `DELETE /api/faqs/{id}` (or edit `learned_faq.md`). `python scripts/seed_data.py --reset` restores the sample FAQs and removes learned ones.
 
 ## Gmail escalation
 

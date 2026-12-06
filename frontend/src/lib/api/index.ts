@@ -1,4 +1,4 @@
-import type { Cart, ChatRequest, ChatResponse, EscalationRequest, EscalationTicket, Faq, Order } from "../types";
+import type { Cart, ChatRequest, ChatResponse, EscalationRequest, EscalationTicket, Faq, KnowledgeStats, Order } from "../types";
 import { httpApi } from "./http";
 import { mockApi } from "./mock";
 
@@ -12,6 +12,7 @@ export interface SupportApi {
   updateCartItem(item_id: string, quantity: number): Promise<Cart>;
   removeCartItem(item_id: string): Promise<Cart>;
   searchFaqs(q?: string): Promise<Faq[]>;
+  faqStats(): Promise<KnowledgeStats>;
   escalate(req: EscalationRequest): Promise<EscalationTicket>;
 }
 

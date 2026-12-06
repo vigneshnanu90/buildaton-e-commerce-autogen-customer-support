@@ -2,6 +2,7 @@
 (frontend/src/lib/mock-data.ts), written into xlsx workbooks and Markdown FAQ documents."""
 
 from app.config import Settings, get_settings
+from app.faq_seed import FAQ_DOCS
 from app.schemas.orders import STATUS_LABEL
 from app.storage.stores import cart_store, escalations_store, orders_store
 
@@ -60,28 +61,6 @@ CART = [
      "quantity": 2, "added_at": "2026-12-05T09:05:00Z", "updated_at": "2026-12-05T09:05:00Z"},
 ]
 
-FAQ_DOCS = {
-    "orders_faq.md": ("Orders FAQ", "Orders", [
-        ("Where is my order?", "Open Orders or ask the assistant with your order ID (e.g. NV558721). You'll see each step from placed to delivered, plus the estimated delivery time."),
-        ("Can I change or cancel my order?", "Orders can be changed or cancelled until they are shipped. After shipping, you can refuse delivery or start a return."),
-    ]),
-    "returns_policy.md": ("Returns policy", "Returns", [
-        ("How do I return or exchange an item?", "Items can be returned within 30 days of delivery in original condition. Start a return from the order page; a prepaid label is emailed to you."),
-    ]),
-    "payments_faq.md": ("Payments FAQ", "Payments", [
-        ("When will I receive my refund?", "Refunds are issued to the original payment method within 5–7 business days after we receive your return."),
-    ]),
-    "shipping_faq.md": ("Shipping FAQ", "Shipping", [
-        ("How do I update my shipping address?", "You can update the address before the order ships from Orders → Order details. After shipping, contact support and we'll try to reroute it with the carrier."),
-        ("How much does shipping cost?", "Standard shipping is free on orders over $50. Express (1–2 days) is $9.99."),
-    ]),
-    "cart_faq.md": ("Cart FAQ", "Cart", [
-        ("Why did an item disappear from my cart?", "Items are kept for 30 days. An item is removed if it goes out of stock; you'll see it under 'Saved for later' when it's back."),
-    ]),
-    "account_faq.md": ("Account FAQ", "Account", [
-        ("How do I reset my password?", "Use 'Forgot password' on the sign-in page. The reset link is valid for 60 minutes."),
-    ]),
-}
 
 
 def _write_faqs(settings: Settings, reset: bool) -> None:
@@ -95,6 +74,8 @@ def _write_faqs(settings: Settings, reset: bool) -> None:
         for q, a in entries:
             body += [f"## {q}", a, ""]
         path.write_text("\n".join(body), encoding="utf-8")
+    if reset:  # forget answers learned from chat
+        settings.learned_faqs_path.unlink(missing_ok=True)
 
 
 def ensure_data(reset: bool = False) -> list[str]:
@@ -110,7 +91,8 @@ def ensure_data(reset: bool = False) -> list[str]:
         if reset or not store.exists():
             store.create(seed)
             written.append(store.path.name)
-    if reset or not settings.faqs_dir.exists():
-        _write_faqs(settings, reset)
+    missing = [f for f in FAQ_DOCS if not (settings.faqs_dir / f).exists()]
+    if reset or missing:
+        _write_faqs(settings, reset)  # without reset, only missing documents are written
         written.append("faqs/")
     return written

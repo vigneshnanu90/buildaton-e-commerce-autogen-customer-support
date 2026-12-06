@@ -17,6 +17,7 @@ from app import seed
 from app.config import get_settings
 from app.errors import ConflictError, NotFoundError, StoreUnavailableError
 from app.routers import cart, chat, escalations, faqs, orders
+from app.services import faq_service
 
 log = logging.getLogger("uvicorn.error")
 
@@ -26,6 +27,11 @@ async def lifespan(_: FastAPI):
     written = seed.ensure_data()
     if written:
         log.info("Seeded sample data: %s", ", ".join(written))
+    try:  # build/refresh the FAQ vector index now, so the first chat message doesn't wait for it
+        s = faq_service.stats()
+        log.info("FAQ knowledge base: %d answers (%d learned), %d indexed with %s", s.total, s.learned, s.indexed, s.embedder)
+    except Exception:
+        log.exception("FAQ vector index not built; search falls back to keywords until it is")
     yield
 
 

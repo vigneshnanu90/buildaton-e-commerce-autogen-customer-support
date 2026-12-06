@@ -12,6 +12,7 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setenv("GMAIL_APP_PASSWORD", "")
     monkeypatch.setenv("OPENAI_API_KEY", "")  # API tests never call a real LLM
     monkeypatch.setenv("CHAT_ENGINE", "rules")
+    monkeypatch.setenv("RAG_EMBEDDINGS", "hash")  # offline embeddings: no API calls in tests
     get_settings.cache_clear()
     from app.main import app
 
