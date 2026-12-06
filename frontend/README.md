@@ -35,11 +35,32 @@ frontend/
 | `/orders`  | Order list, lookup by ID, product description, payment (method + status), tracking (carrier + number), ship-to address, timeline, actions that hand off to the chat |
 | `/cart`    | Cart with quantity/remove, add suggestions (synced with chat "add X to my cart") |
 | `/faqs`    | Vector search + category filter over the FAQ knowledge base, match %, answers learned from chat, index stats, "Ask Nova" fallback |
-| `/support` | Escalation form (→ Gmail via Support Agent), ticket confirmation |
+| `/support` | Escalation form (→ Gmail via Support Agent) with a "Related order" list of your orders, ticket confirmation |
 
-Order cards in chat show the payment status and tracking number. Estimated delivery dates are shown as a day (in UTC, the same day the agents mention). The chat follows you on every page through the "Ask Nova" drawer, and the conversation is kept.
+The chat follows you on every page through the "Ask Nova" drawer, and the conversation is kept.
 
 Try in chat: `Where is order NV558721?`, `What's the tracking number for my fitness watch?`, `Which of my orders have a payment problem?`, `delete order NV512985`, `add packing cubes to my cart`, `refund`, `talk to a human`.
+
+## Orders in the UI
+
+With the backend connected, orders come from `backend/data/orders.xlsx`: 16 sample orders for the demo customer covering every order status and payment status. Mock mode has only the first three (NV558721, NV553104, NV549870), with the same values.
+
+Each `Order` carries the product name and description, status and ETA, ship-to address, payment method and `payment_status` (`paid`, `pending` = cash on delivery, `failed`, `refunded`), and `carrier` + `tracking_number` once it ships (`null` before).
+
+| Where | What you see |
+|---|---|
+| `/orders` list | Every order, newest first, with its status pill |
+| `/orders` detail | Product description; Payment (method + paid / pending / failed / refunded pill); Tracking (carrier + number, or "Added when it ships"); Ship to; the timeline |
+| Chat order card | Status and payment pills, carrier + tracking number, timeline; links to `/orders?id=…` |
+| Chat, a question about several orders | One card per order the reply talks about (e.g. "orders on the way" shows each one) |
+| Chat, an order deleted | No card; the order is gone from `/orders` the next time the page loads |
+| "Behind the reply" panel | Order Agent → "Orders (.xlsx)" for order questions, "Cart (append)" for cart changes |
+
+Estimated delivery dates (the ETA and "Est." timeline steps) are shown as a day in UTC with no time, so they match the day the agents mention in every time zone. Times that have happened are shown in local time.
+
+Try: `What's the tracking number for my fitness watch?`, `Which of my orders have a payment problem?`, `Show me my orders that are on the way`, `Tell me about the product in order NV547812`, `delete order NV512985` (then reload `/orders`). In mock mode the chat answers order questions with a keyword router over the three mock orders, and nothing is deleted.
+
+Components: `src/app/orders/page.tsx`, `src/components/chat/attachments.tsx` (order card), `src/components/order-timeline.tsx`, `PaymentPill` / `StatusPill` in `src/components/ui.tsx`, `etaDay` in `src/lib/format.ts`.
 
 ## FAQ knowledge base (RAG) in the UI
 
@@ -73,7 +94,7 @@ Start the backend (see `../backend/README.md`), then copy `.env.example` to `.en
 | Method | Route | Body / query | Returns | Agent |
 |---|---|---|---|---|
 | POST | `/api/chat` | `{conversation_id, message}` | `ChatResponse` (reply, agent, tool, attachments, suggestions) | Managing |
-| GET | `/api/orders` | `?email=` | `Order[]` | Order (.xlsx) |
+| GET | `/api/orders` | `?email=` | `Order[]` newest first (with description, payment, tracking) | Order (.xlsx) |
 | GET | `/api/orders/{order_id}` | | `Order` | Order (.xlsx) |
 | GET | `/api/cart` | | `Cart` | Order (cart) |
 | POST | `/api/cart/items` | `{product_id, quantity}` | `Cart` | Order (cart append) |
@@ -82,7 +103,7 @@ Start the backend (see `../backend/README.md`), then copy `.env.example` to `.en
 | GET | `/api/faqs/stats` | | `KnowledgeStats` | Support (vector index size) |
 | POST | `/api/escalations` | `EscalationRequest` | `EscalationTicket` | Support (Gmail) |
 
-This table lists only the routes the UI calls. The backend has more, such as order create/update/cancel, clearing the cart, and adding or deleting learned FAQs; see `../backend/README.md`. Shapes are in `src/lib/types.ts` and match the Pydantic models in `backend/app/schemas/`.
+This table lists only the routes the UI calls. The backend has more, such as order create/update/cancel/delete, clearing the cart, and adding or deleting learned FAQs; see `../backend/README.md`. Shapes are in `src/lib/types.ts` and match the Pydantic models in `backend/app/schemas/`.
 
 ## Static build
 
