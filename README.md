@@ -1,36 +1,41 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# NovaShop: E-commerce Support Agent
 
-## Getting Started
+A multi-agent customer support assistant for an online store.
 
-First, run the development server:
-
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+```
+UI (Next.js) ──► FastAPI ──► Managing Agent ──┬─► Order Agent   → cart queries (append) · order queries (.xlsx)
+                                              └─► Support Agent → FAQ documents · Gmail escalation
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Repository layout
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```
+frontend/   Next.js 16 UI (chat, orders, cart, FAQs, escalation). See frontend/README.md
+backend/    FastAPI + AutoGen agents on xlsx + FAQ documents. See backend/README.md
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Run
 
-## Learn More
+```bash
+# UI: http://localhost:3000 (runs on mock data until the backend is up)
+cd frontend
+npm install
+npm run dev
 
-To learn more about Next.js, take a look at the following resources:
+# API: http://localhost:8000/docs
+cd backend
+python -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements.txt
+uvicorn app.main:app --reload --port 8000
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Status
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+| Phase | Part | State |
+|---|---|---|
+| 1 | UI (Next.js) | done (mock or live API via `NEXT_PUBLIC_USE_MOCK`) |
+| 2 | FastAPI (POST / PUT / GET / DELETE) | done |
+| 3 | AutoGen agents (Managing, Order, Support) | done (set `OPENAI_API_KEY` in `backend/.env`) |
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+To point the UI at the API, create `frontend/.env.local` with `NEXT_PUBLIC_USE_MOCK=false` and `NEXT_PUBLIC_API_BASE_URL=http://localhost:8000`.

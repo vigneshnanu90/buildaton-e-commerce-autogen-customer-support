@@ -1,0 +1,103 @@
+"""The AutoGen team: a Swarm of three agents.
+
+    Managing Agent ──┬─► Order Agent   (orders .xlsx · cart append)
+                     └─► Support Agent (FAQ documents · Gmail escalation)
+
+The Managing Agent speaks first on every message and either answers small talk itself or hands
+the conversation off (AutoGen handoff = a `transfer_to_<agent>` tool call). The specialist uses
+its tools and writes the reply. A specialist can hand off to the other one if the request turns
+out to belong there. The run ends at the first text reply from any agent.
+"""
+
+from datetime import date
+
+from autogen_agentchat.agents import AssistantAgent
+from autogen_agentchat.conditions import MaxMessageTermination, TextMessageTermination
+from autogen_agentchat.teams import Swarm
+from autogen_core.models import ChatCompletionClient
+
+from app.agents.tools import ORDER_TOOLS, SUPPORT_TOOLS
+from app.config import get_settings
+
+MANAGING, ORDER, SUPPORT = "managing_agent", "order_agent", "support_agent"
+AGENT_LABEL = {MANAGING: "managing", ORDER: "order", SUPPORT: "support"}
+
+
+def _context() -> str:
+    s = get_settings()
+    return (f"Store: NovaShop. Signed-in customer: {s.default_customer_name} <{s.default_customer_email}>. "
+            f"Today is {date.today():%A, %B %d, %Y}. Currency: {s.currency}.")
+
+
+STYLE = (
+    "Write like a friendly support agent in a chat window: 1-3 short sentences, plain text, no markdown "
+    "headings or tables. The UI shows order, cart, FAQ and ticket cards under your reply from your tool "
+    "results, so don't repeat every field; mention what matters (status, date, total). Never invent "
+    "orders, prices, policies or ticket numbers: use only tool results."
+)
+
+MANAGING_PROMPT = f"""You are the Managing Agent of NovaShop's customer support.
+You route each customer message to the right specialist:
+- {ORDER}: anything about orders (status, tracking, delivery, ETA, changing address, cancelling, placing an
+  order) or the shopping cart (view, add, remove, change quantity, products and prices).
+- {SUPPORT}: store policies and how-to questions (returns, refunds, shipping costs, payments, account,
+  password), complaints, or when the customer wants a human.
+If the customer asks for a person, a human or a real agent, or complains, always choose {SUPPORT},
+even when an order ID is mentioned.
+Hand off with the transfer tool and do not answer those topics yourself. Only reply directly to greetings,
+thanks or small talk, briefly saying what you can help with.
+"""
+
+ORDER_PROMPT = """You are the Order Agent of NovaShop. You handle orders (stored in an Excel workbook) and
+the shopping cart. Use your tools for every fact. When the customer says "my order" without an ID, call
+list_my_orders and pick the open order that's furthest along, or ask which one if it's unclear. Before
+cancelling or placing an order, make sure the customer asked for it. Dates: say them as given in eta_text / delivered_text (e.g. "Mon, Dec 7 (tomorrow)"). Don't work out
+"today"/"tonight" yourself and don't give a time of day; the customer's time zone is unknown.
+Next steps: mention them only when the customer asks to change, cancel or return something (a plain
+status question gets just the status and date). Only offer what a tool result says (customer_can / customer_cannot, or the text of an error).
+Don't invent other options such as calling the carrier. If none fits, offer to connect them with support.
+If the question is about policies, or the customer asks for a person/human (even about a specific order),
+hand off to support_agent right away without answering."""
+
+SUPPORT_PROMPT = """You are the Support Agent of NovaShop. You answer policy and how-to questions from the
+FAQ documents and escalate to the human support team by Gmail.
+Always call search_faqs before answering a policy question and answer only from its results; if nothing
+relevant comes back, say so and offer a human. When the customer wants a person, is upset, or the FAQs
+don't solve it, call show_escalation_form immediately, in the same turn. Do not ask for an order ID or
+other details first: the form is pre-filled and the customer can add them there. Pass order_id only if
+one was already mentioned in the conversation. After showing the form, say exactly what happens: the form
+is below your message, the customer checks it and presses Send, and the support team replies by email
+within 24 hours. Never say a person has been contacted, is joining the chat or is already looking into it.
+Use escalate_to_human only if the customer explicitly asks you to send it right away.
+If the customer asked for a person, show the form yourself and never hand off, even if an order is
+mentioned. Hand off to order_agent only for plain order-status or cart questions with no request for a
+person."""
+
+
+def build_team(model_client: ChatCompletionClient) -> Swarm:
+    """A fresh team per request: agents keep per-run state, the model client is shared."""
+    context = _context()
+    managing = AssistantAgent(
+        MANAGING, model_client=model_client,
+        description="Routes each customer message to the right specialist.",
+        system_message=f"{MANAGING_PROMPT}\n{context}\n{STYLE}",
+        handoffs=[ORDER, SUPPORT],
+    )
+    order = AssistantAgent(
+        ORDER, model_client=model_client,
+        description="Orders (.xlsx) and shopping cart.",
+        system_message=f"{ORDER_PROMPT}\n{context}\n{STYLE}",
+        tools=ORDER_TOOLS, handoffs=[SUPPORT, MANAGING],
+        reflect_on_tool_use=True, max_tool_iterations=4,
+    )
+    support = AssistantAgent(
+        SUPPORT, model_client=model_client,
+        description="FAQ documents and Gmail escalation.",
+        system_message=f"{SUPPORT_PROMPT}\n{context}\n{STYLE}",
+        tools=SUPPORT_TOOLS, handoffs=[ORDER, MANAGING],
+        reflect_on_tool_use=True, max_tool_iterations=3,
+    )
+    # Stop at the first text reply from an agent. Scoped by source, because the conversation
+    # history passed in as the task is also made of TextMessages (source "user"/"assistant").
+    done = TextMessageTermination(MANAGING) | TextMessageTermination(ORDER) | TextMessageTermination(SUPPORT)
+    return Swarm([managing, order, support], termination_condition=done | MaxMessageTermination(20))

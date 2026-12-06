@@ -1,0 +1,139 @@
+"""The AutoGen team end to end, with a scripted model instead of OpenAI.
+
+ReplayChatCompletionClient returns the given completions in order, whichever agent asks, so each
+test scripts the whole run: Managing Agent handoff -> specialist tool call(s) -> specialist reply.
+Real Swarm, real handoffs, real tools, real xlsx files (in a temp folder).
+"""
+
+import asyncio
+import json
+
+from autogen_core.models import CreateResult, RequestUsage
+from autogen_core import FunctionCall
+from autogen_ext.models.replay import ReplayChatCompletionClient
+
+from app.agents.runner import conversations, run_chat
+from app.schemas.chat import ChatRequest
+
+MODEL_INFO = {"vision": False, "function_calling": True, "json_output": True, "family": "unknown",
+              "structured_output": True}
+USAGE = RequestUsage(prompt_tokens=0, completion_tokens=0)
+
+
+def call(name: str, **args) -> CreateResult:
+    fc = FunctionCall(id=f"call_{name}", name=name, arguments=json.dumps(args))
+    return CreateResult(finish_reason="function_calls", content=[fc], usage=USAGE, cached=False)
+
+
+def text(content: str) -> CreateResult:
+    return CreateResult(finish_reason="stop", content=content, usage=USAGE, cached=False)
+
+
+def run(message: str, script: list, conversation_id: str = "t1"):
+    client = ReplayChatCompletionClient(script, model_info=MODEL_INFO)
+    return asyncio.run(run_chat(ChatRequest(conversation_id=conversation_id, message=message), model_client=client))
+
+
+def test_order_question_routes_to_order_agent(client):
+    res = run("Where is order NV558721?", [
+        call("transfer_to_order_agent"),
+        call("get_order", order_id="NV558721"),
+        text("Your Travel Backpack (#NV558721) is out for delivery and should arrive Monday, Dec 7."),
+    ])
+    assert res.engine == "agents"
+    assert res.route == ["managing_agent", "order_agent"]
+    assert (res.agent, res.tool, res.intent) == ("order", "orders_xlsx", "get_order")
+    assert res.attachments[0].type == "order" and res.attachments[0].order.order_id == "NV558721"
+    assert "out for delivery" in res.reply
+
+
+def test_add_to_cart_appends_to_xlsx(client):
+    res = run("Add a power bank to my cart", [
+        call("transfer_to_order_agent"),
+        call("add_to_cart", product="power bank", quantity=1),
+        text("Added the USB-C Power Bank. Your subtotal is $100.49."),
+    ])
+    assert res.tool == "cart" and res.attachments[0].type == "cart"
+    assert any(i["product_id"] == "P-3002" for i in client.get("/api/cart").json()["items"])
+
+
+def test_policy_question_routes_to_support_agent(client):
+    res = run("How long do refunds take?", [
+        call("transfer_to_support_agent"),
+        call("search_faqs", query="refund"),
+        text("Refunds go back to your original payment method within 5-7 business days after we receive the return."),
+    ])
+    assert res.route == ["managing_agent", "support_agent"]
+    assert (res.agent, res.tool) == ("support", "faq_docs")
+    assert res.attachments[0].type == "faq"
+
+
+def test_escalation_shows_form(client):
+    res = run("I want to talk to a person about NV549870", [
+        call("transfer_to_support_agent"),
+        call("show_escalation_form", order_id="NV549870"),
+        text("I've opened a form for our support team. Check it and press send."),
+    ])
+    assert res.tool == "gmail_escalation"
+    assert res.attachments[0].type == "escalation_form" and res.attachments[0].order_id == "NV549870"
+
+
+def test_tool_error_is_explained_not_raised(client):
+    res = run("Cancel order NV558721", [
+        call("transfer_to_order_agent"),
+        call("cancel_order", order_id="NV558721"),
+        text("That order has already shipped, so it can't be cancelled. You can start a return once it arrives."),
+    ])
+    assert res.agent == "order" and res.attachments == []
+    assert client.get("/api/orders/NV558721").json()["status"] == "out_for_delivery"
+
+
+def test_smalltalk_answered_by_managing_agent(client):
+    res = run("hi!", [text("Hi Alex! I can track orders, manage your cart, answer policy questions or get you a human.")])
+    assert (res.agent, res.tool, res.route) == ("managing", "router", ["managing_agent"])
+
+
+def test_history_is_kept_per_conversation(client):
+    run("hi!", [text("Hi Alex!")], conversation_id="hist")
+    history = asyncio.run(conversations.get("hist"))
+    assert history == [("user", "hi!"), ("assistant", "Hi Alex!")]
+
+
+def test_second_turn_with_history_still_starts_at_managing(client):
+    run("Where is order NV558721?", [call("transfer_to_order_agent"), call("get_order", order_id="NV558721"),
+                                     text("It's out for delivery.")], conversation_id="two")
+    res = run("And what's your return policy?", [
+        call("transfer_to_support_agent"), call("search_faqs", query="return policy"),
+        text("You can return items within 30 days of delivery."),
+    ], conversation_id="two")
+    assert res.route == ["managing_agent", "support_agent"] and res.agent == "support"
+    assert len(asyncio.run(conversations.get("two"))) == 4
+
+
+def test_relative_day():
+    from datetime import date
+    from app.utils import relative_day
+    today = date(2026, 12, 6)
+    assert relative_day("2026-12-07T20:00:00Z", today) == "Mon, Dec 7 (tomorrow)"
+    assert relative_day("2026-12-06T08:00:00Z", today) == "Sun, Dec 6 (today)"
+    assert relative_day("2026-12-10T20:00:00Z", today) == "Thu, Dec 10 (in 4 days)"
+    assert relative_day(None, today) is None
+
+
+def test_order_tool_gives_dates_and_allowed_actions(client):
+    from app.agents.tools import get_order
+    shipped = json.loads(get_order("NV558721"))
+    assert shipped["eta_text"].startswith("Mon, Dec 7")
+    assert "change the shipping address" in shipped["customer_cannot"]
+    assert any("reroute" in step for step in shipped["customer_can"])
+    open_order = json.loads(get_order("NV549870"))
+    assert "cancel the order" in open_order["customer_can"]
+    delivered = json.loads(get_order("NV553104"))
+    assert delivered["delivered_text"].startswith("Sat, Nov 28")
+
+
+def test_conflict_errors_name_the_next_step(client):
+    r = client.put("/api/orders/NV558721", json={"shipping_address": "Elsewhere"})
+    assert r.status_code == 409 and "reroute" in r.json()["detail"]
+    r = client.delete("/api/orders/NV558721")
+    assert r.status_code == 409 and "start a return" in r.json()["detail"]

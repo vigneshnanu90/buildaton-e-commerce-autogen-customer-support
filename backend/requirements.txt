@@ -1,0 +1,13 @@
+fastapi>=0.115
+uvicorn[standard]>=0.30
+pydantic>=2.7
+pydantic-settings>=2.3
+openpyxl>=3.1
+
+# multi-agent (Managing / Order / Support agents)
+autogen-agentchat==0.7.5
+autogen-ext[openai]==0.7.5
+
+# tests
+pytest>=8
+httpx2  # test client for starlette >=1.x

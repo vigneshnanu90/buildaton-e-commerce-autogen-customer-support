@@ -1,0 +1,104 @@
+// Shared types. These mirror the JSON the FastAPI backend is expected to return.
+// GUESS: field names are proposals; align them with the Pydantic models when the backend is built.
+
+export type AgentName = "managing" | "order" | "support";
+export type AgentTool = "cart" | "orders_xlsx" | "faq_docs" | "gmail_escalation" | "router";
+
+export type OrderStatus = "placed" | "processing" | "shipped" | "out_for_delivery" | "delivered" | "cancelled";
+
+export interface OrderEvent {
+  status: OrderStatus;
+  label: string;
+  at: string | null; // ISO time; null = not reached yet
+  estimated?: boolean;
+}
+
+export interface Order {
+  order_id: string;
+  customer_email: string;
+  product_name: string;
+  product_image: string; // emoji placeholder in phase 1
+  quantity: number;
+  total: number;
+  currency: string;
+  ordered_at: string;
+  status: OrderStatus;
+  eta: string | null;
+  timeline: OrderEvent[];
+}
+
+export interface CartItem {
+  item_id: string;
+  product_id: string;
+  name: string;
+  image: string;
+  price: number;
+  quantity: number;
+}
+
+export interface Cart {
+  items: CartItem[];
+  subtotal: number;
+  currency: string;
+}
+
+export interface Faq {
+  id: string;
+  category: "Orders" | "Shipping" | "Returns" | "Payments" | "Cart" | "Account";
+  question: string;
+  answer: string;
+  source: string; // which FAQ document the answer came from
+}
+
+export interface EscalationRequest {
+  name: string;
+  email: string;
+  subject: string;
+  message: string;
+  order_id?: string;
+  conversation_id?: string;
+}
+
+export interface EscalationTicket {
+  ticket_id: string;
+  status: "sent" | "queued";
+  channel: "gmail";
+  created_at: string;
+  expected_response: string;
+}
+
+/** Rich content the assistant can attach under a text reply. */
+export type ChatAttachment =
+  | { type: "order"; order: Order }
+  | { type: "cart"; cart: Cart }
+  | { type: "faq"; faqs: Faq[] }
+  | { type: "escalation_form"; order_id?: string }
+  | { type: "escalation_ticket"; ticket: EscalationTicket };
+
+export interface ChatRequest {
+  conversation_id: string;
+  message: string;
+}
+
+export interface ChatResponse {
+  message_id: string;
+  reply: string;
+  agent: AgentName;      // which agent produced the answer (from the managing agent's routing)
+  tool?: AgentTool;      // which data source / action it used
+  intent?: string;
+  attachments?: ChatAttachment[];
+  suggestions?: string[];
+  engine?: "agents" | "rules"; // AutoGen team, or the backend's offline keyword router
+  route?: string[];            // agents that took part, e.g. ["managing_agent", "order_agent"]
+}
+
+export interface ChatMessage {
+  id: string;
+  role: "user" | "assistant";
+  text: string;
+  at: string;
+  agent?: AgentName;
+  tool?: AgentTool;
+  attachments?: ChatAttachment[];
+  suggestions?: string[];
+}

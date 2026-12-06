@@ -1,0 +1,69 @@
+"use client";
+
+import Link from "next/link";
+import { ChevronRight, FileText } from "lucide-react";
+import type { ChatAttachment } from "@/lib/types";
+import { money } from "@/lib/format";
+import { StatusPill } from "../ui";
+import { OrderTimeline } from "../order-timeline";
+import { EscalationForm, TicketConfirmation } from "../escalation-form";
+import { useChat } from "../providers";
+
+export function Attachment({ a }: { a: ChatAttachment }) {
+  const { conversationId } = useChat();
+  switch (a.type) {
+    case "order":
+      return (
+        <div className="rounded-xl border border-line bg-white/[0.03] p-3">
+          <Link href={`/orders?id=${a.order.order_id}`} className="flex items-center gap-3 rounded-lg hover:bg-white/[0.03]">
+            <span className="grid size-12 place-items-center rounded-lg bg-white/10 text-2xl">{a.order.product_image}</span>
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-medium">Order #{a.order.order_id}</p>
+              <p className="truncate text-xs text-muted">{a.order.product_name} · {money(a.order.total)}</p>
+              <div className="mt-1"><StatusPill status={a.order.status} /></div>
+            </div>
+            <ChevronRight className="size-4 text-muted" />
+          </Link>
+          <div className="mt-3 border-t border-line pt-3"><OrderTimeline order={a.order} /></div>
+        </div>
+      );
+    case "cart":
+      return (
+        <div className="rounded-xl border border-line bg-white/[0.03] p-3">
+          <ul className="space-y-2">
+            {a.cart.items.map((i) => (
+              <li key={i.item_id} className="flex items-center gap-2 text-sm">
+                <span className="text-lg">{i.image}</span>
+                <span className="flex-1 truncate">{i.name} <span className="text-muted">× {i.quantity}</span></span>
+                <span>{money(i.price * i.quantity)}</span>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-3 flex items-center justify-between border-t border-line pt-2 text-sm">
+            <span className="text-muted">Subtotal</span><span className="font-semibold">{money(a.cart.subtotal)}</span>
+          </div>
+          <Link href="/cart" className="mt-2 block text-center text-sm text-violet hover:underline">Open cart</Link>
+        </div>
+      );
+    case "faq":
+      return (
+        <div className="rounded-xl border border-line bg-white/[0.03] p-3">
+          <p className="mb-1.5 flex items-center gap-1.5 text-xs text-muted"><FileText className="size-3.5" /> From {a.faqs[0].source}</p>
+          {a.faqs.length > 1 && (
+            <>
+              <p className="mt-2 text-xs text-muted">Related</p>
+              <ul className="mt-1 space-y-1">
+                {a.faqs.slice(1).map((f) => (
+                  <li key={f.id}><Link href={`/faqs?open=${f.id}`} className="text-sm text-[#c9bcff] hover:underline">{f.question}</Link></li>
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
+      );
+    case "escalation_form":
+      return <EscalationForm compact orderId={a.order_id} conversationId={conversationId} />;
+    case "escalation_ticket":
+      return <TicketConfirmation compact ticket={a.ticket} />;
+  }
+}
