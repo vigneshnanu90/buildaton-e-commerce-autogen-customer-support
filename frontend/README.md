@@ -4,7 +4,7 @@ Next.js 16 + React 19 + Tailwind 4 + Three.js (react-three-fiber) front end for 
 
 ```
 UI (this app) ──► FastAPI ──► Managing Agent ──┬─► Order Agent   → cart (append) · orders (.xlsx)
-                                               └─► Support Agent → FAQ documents · Gmail escalation
+                                               └─► Support Agent → FAQ knowledge base (RAG) · Gmail escalation
 ```
 
 By default the UI runs on **mock data in the browser**, so no backend is needed. To use the real FastAPI backend, see "Connecting the FastAPI backend" below.
@@ -31,15 +31,33 @@ frontend/
 
 | Route      | What it does |
 |------------|--------------|
-| `/`        | Assistant: chat, quick actions, live "Behind the reply" agent routing, current order, FAQs, 3D hero |
+| `/`        | Assistant: chat, quick actions, live "Behind the reply" agent routing and RAG step, current order, FAQs, 3D hero |
 | `/orders`  | Order list, lookup by ID, timeline, actions that hand off to the chat |
 | `/cart`    | Cart with quantity/remove, add suggestions (synced with chat "add X to my cart") |
-| `/faqs`    | Search + category filter over FAQ documents, "Ask Nova" fallback |
+| `/faqs`    | Vector search + category filter over the FAQ knowledge base, match %, answers learned from chat, index stats, "Ask Nova" fallback |
 | `/support` | Escalation form (→ Gmail via Support Agent), ticket confirmation |
 
 The chat follows you on every page through the "Ask Nova" drawer, and the conversation is kept.
 
 Try in chat: `Where is order NV558721?`, `add packing cubes to my cart`, `refund`, `talk to a human`.
+
+## FAQ knowledge base (RAG) in the UI
+
+With the backend connected, the Support Agent answers from a vector store (ChromaDB) of the FAQ documents and adds its answers to new questions to it (see `../backend/README.md`). The UI shows each step:
+
+| Where | What you see |
+|---|---|
+| Chat, question already in the FAQs | "Retrieved from the knowledge base" card: source document, match % (strong/weak), related FAQs |
+| Chat, new question | "New answer added to the FAQ knowledge base" card with a link to it in the Help center; FAQs that were only related are shown as "Related in the knowledge base (didn't cover this question)" |
+| Chat, a learned answer is reused | The retrieval card with a "Learned from chat" label |
+| "Behind the reply" panel | "FAQ RAG (vector)" node and a status line: "Retrieved from vector store · N% match", "New Q&A embedded into the vector store" or "Searched vector store · no FAQ answered this" |
+| `/faqs` | Stats line (answers, learned from chat, indexed in ChromaDB, embedding model); learned answers listed first with "Learned from chat · date"; search results with match % |
+
+Try: ask `What does 'out for delivery' mean?` (saved as a new answer), then in a new chat `my tracking says out for delivery, what does that mean?` (answered from the learned entry), then open `/faqs`.
+
+In mock mode, FAQ search is keyword-based, nothing is learned, and the stats line shows `mock (keyword search)`.
+
+Components: `src/components/chat/attachments.tsx` (FAQ and knowledge-saved cards), `src/components/routing-trace.tsx` (RAG status), `src/app/faqs/page.tsx`, and `MatchChip` / `LearnedChip` in `src/components/ui.tsx`.
 
 ## Connecting the FastAPI backend
 
@@ -60,10 +78,11 @@ Start the backend (see `../backend/README.md`), then copy `.env.example` to `.en
 | GET | `/api/cart` | | `Cart` | Order (cart) |
 | POST | `/api/cart/items` | `{product_id, quantity}` | `Cart` | Order (cart append) |
 | PUT / DELETE | `/api/cart/items/{item_id}` | `{quantity}` (PUT) | `Cart` | Order (cart) |
-| GET | `/api/faqs` | `?q=` | `Faq[]` | Support (FAQ docs) |
+| GET | `/api/faqs` | `?q=&category=` | `Faq[]` (with match `score` when searching) | Support (FAQ vector search) |
+| GET | `/api/faqs/stats` | | `KnowledgeStats` | Support (vector index size) |
 | POST | `/api/escalations` | `EscalationRequest` | `EscalationTicket` | Support (Gmail) |
 
-This table lists only the routes the UI calls. The backend has more, such as order create/update/cancel and clearing the cart; see `../backend/README.md`. Shapes are in `src/lib/types.ts` and match the Pydantic models in `backend/app/schemas/`.
+This table lists only the routes the UI calls. The backend has more, such as order create/update/cancel, clearing the cart, and adding or deleting learned FAQs; see `../backend/README.md`. Shapes are in `src/lib/types.ts` and match the Pydantic models in `backend/app/schemas/`.
 
 ## Static build
 
