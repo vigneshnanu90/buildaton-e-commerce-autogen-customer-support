@@ -1,5 +1,5 @@
 {
-  // Use the backend's virtual environment, where autogen-agentchat, fastapi etc. are installed.
+  // Use the backend's virtual environment, where crewai, fastapi etc. are installed.
   "python.defaultInterpreterPath": "${workspaceFolder}/backend/.venv/Scripts/python.exe",
   // The backend imports its own package as `app.…`, so resolve imports from backend/.
   "python.analysis.extraPaths": ["${workspaceFolder}/backend"],

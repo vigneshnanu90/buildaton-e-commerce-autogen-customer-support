@@ -177,7 +177,7 @@ tc("API-ESC-05", "Ticket without an order ID is accepted", {
 
 tc("API-SYS-01", "Health check and active chat engine", {
   type: "positive", req: ["REQ-API"],
-  expected: "/health -> {status: ok}; /api/chat/engine reports the AutoGen agents",
+  expected: "/health -> {status: ok}; /api/chat/engine reports the CrewAI agents",
 }, async ({ request }) => {
   expect(await (await request.get("/health")).json()).toEqual({ status: "ok" });
   expect(JSON.stringify(await (await request.get("/api/chat/engine")).json())).toContain("agents");

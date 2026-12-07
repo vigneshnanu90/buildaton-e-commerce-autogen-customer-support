@@ -111,7 +111,7 @@ export interface ChatResponse {
   intent?: string;
   attachments?: ChatAttachment[];
   suggestions?: string[];
-  engine?: "agents" | "rules"; // AutoGen team, or the backend's offline keyword router
+  engine?: "agents" | "rules"; // CrewAI crew, or the backend's offline keyword router
   route?: string[];            // agents that took part, e.g. ["managing_agent", "order_agent"]
 }
 

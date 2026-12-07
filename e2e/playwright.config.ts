@@ -6,7 +6,7 @@ import { API_PORT, API_URL, DATA_DIR, PYTHON, UI_PORT, UI_URL } from "./helpers/
  * (e2e/.data), so the suite never touches backend/data or servers you already have running.
  *
  *   api    : FastAPI routes (CRUD, validation, errors), no browser, no LLM
- *   agents : POST /api/chat with the real AutoGen agents on OpenAI (needs OPENAI_API_KEY in backend/.env)
+ *   agents : POST /api/chat with the real CrewAI agents on OpenAI (needs OPENAI_API_KEY in backend/.env)
  *   ui     : the Next.js UI in a browser, wired to the real backend
  */
 export default defineConfig({

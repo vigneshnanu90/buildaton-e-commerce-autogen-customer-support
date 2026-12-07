@@ -22,7 +22,7 @@ const REQUIREMENTS = {
 };
 const PROJECTS = {
   api: { title: "FastAPI (API automation)", note: "Playwright `request` against the real FastAPI on an isolated copy of the xlsx data. No LLM." },
-  agents: { title: "AutoGen agents through the API (live OpenAI)", note: "Real messages to `POST /api/chat`; checks the route between agents, the tool used, the cards returned and the rows changed in the Excel files." },
+  agents: { title: "CrewAI agents through the API (live OpenAI)", note: "Real messages to `POST /api/chat`; checks the route between agents, the tool used, the cards returned and the rows changed in the Excel files." },
   ui: { title: "UI (browser automation)", note: "Playwright drives the Next.js UI (production build) wired to the same FastAPI + agents." },
 };
 
@@ -100,7 +100,7 @@ L.push(`| Test tool | Playwright ${sh("npx playwright --version").replace("Versi
 L.push(`| Browser | ${results.config.metadata?.browser ?? (process.env.PW_CHANNEL ? `Google Chrome (channel ${process.env.PW_CHANNEL})` : "Chromium (Playwright)")}, 1440×1000 desktop + 390×844 mobile case |`);
 L.push(`| UI | Next.js 16 production build on http://localhost:3100, \`NEXT_PUBLIC_USE_MOCK=false\` |`);
 L.push(`| API | FastAPI (uvicorn) on http://localhost:8100 |`);
-L.push(`| Agents | AutoGen 0.7.5 Swarm on OpenAI \`${envModel}\` (real calls, no mocks) |`);
+L.push(`| Agents | CrewAI 1.15.50 (3 agents, one-task crews, routed by a Flow) on OpenAI \`${envModel}\` (real calls, no mocks) |`);
 L.push(`| RAG | ChromaDB vector store, OpenAI \`text-embedding-3-small\` embeddings |`);
 L.push(`| Data | Isolated copy in \`e2e/.data\`, reset to the sample data before every test (16 orders, 2 cart items, 50 FAQs) |`);
 L.push(`| Gmail | Credentials switched off for the run, so tickets are stored with status \`queued\` and no real email is sent |`);

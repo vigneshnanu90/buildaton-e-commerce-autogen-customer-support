@@ -1,8 +1,8 @@
 """Tools the agents can call. Each one is a thin wrapper over a service in app/services.
 
-AutoGen builds the tool schema from the function name, type hints and docstring, so the
-docstrings are written for the model. Every tool returns a JSON string: the data on success,
-or {"error": "..."} that the agent can explain to the customer.
+app/agents/crew.py turns them into CrewAI tools, which build the tool schema from the function
+name, type hints and docstring, so the docstrings are written for the model. Every tool returns a
+JSON string: the data on success, or {"error": "..."} that the agent can explain to the customer.
 """
 
 import json
@@ -185,17 +185,16 @@ NEXT_STEP = {
 
 
 def search_faqs(query: str) -> str:
-    """Semantic search in the store's FAQ knowledge base (vector store). Pass the customer's question
+    """Search the store's FAQ knowledge base (vector + keyword search). Pass the customer's question
     in their own words. Returns the closest FAQs with similarity scores and a verdict:
     match = "strong" (answer from it), "weak" (related, maybe not the same question) or "none"."""
     def action():
-        matches, embedder = faq_service.semantic_search(query, k=3)
-        best = matches[0].score if matches else 0.0
-        verdict = "strong" if best >= embedder.strong_match else "weak" if best >= embedder.weak_match else "none"
+        matches, embedder = faq_service.semantic_search(query, k=get_settings().rag_top_k)
+        label, related = faq_service.verdict(query, matches, embedder)
         return {
-            "match": verdict, "best_score": best, "embedder": embedder.name,
-            "matches": [m.model_dump() for m in matches if (m.score or 0) >= embedder.weak_match],
-            "next_step": NEXT_STEP[verdict],
+            "match": label, "best_score": matches[0].score if matches else 0.0, "embedder": embedder.name,
+            "matches": [m.model_dump() for m in related],
+            "next_step": NEXT_STEP[label],
         }
     return _run(action)
 
@@ -211,6 +210,9 @@ def record_answer(question: str, answer: str, based_on: AnswerBasis, category: F
     contains no NovaShop-specific facts (no prices, fees, time limits, locations or policies not in the
     FAQs); "unknown" = it needs a NovaShop fact you don't have; "off_topic" = not about shopping or the store
     at all (trivia, homework, general facts), which never belongs in the store's FAQ.
+    Whether NovaShop offers, has, sells or does something (a discount, a phone line, a store, in-store
+    pickup, a product type, price matching) is a NovaShop fact: if no FAQ says so, it is "unknown", never
+    "general_knowledge". An answer that says the FAQs don't mention something is "unknown" too.
     question: the customer's question in general form (no names, order IDs or personal data)."""
     if based_on == "faq":
         return json.dumps({"based_on": based_on, "saved": False, "next_step": "Reply with the FAQ answer."})

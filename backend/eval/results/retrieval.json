@@ -1,0 +1,2582 @@
+{
+  "embedder": "openai-text-embedding-3-small",
+  "thresholds": {
+    "strong": 0.6,
+    "weak": 0.4
+  },
+  "rrf_k": 60,
+  "bm25_weight": 0.07,
+  "questions": 55,
+  "summary": {
+    "dense": {
+      "all": {
+        "n": 47,
+        "hit@1": 0.915,
+        "hit@3": 1.0,
+        "mrr@10": 0.957,
+        "strong_and_correct": 0.511,
+        "shown_and_correct": 0.894,
+        "no_answer_rejected": 1.0,
+        "n_no_answer": 8
+      },
+      "paraphrase": {
+        "n": 31,
+        "hit@1": 0.903,
+        "hit@3": 1.0,
+        "mrr@10": 0.952,
+        "strong_and_correct": 0.613,
+        "shown_and_correct": 0.903,
+        "no_answer_rejected": 1.0,
+        "n_no_answer": 8
+      },
+      "keyword": {
+        "n": 16,
+        "hit@1": 0.938,
+        "hit@3": 1.0,
+        "mrr@10": 0.969,
+        "strong_and_correct": 0.312,
+        "shown_and_correct": 0.875,
+        "no_answer_rejected": 1.0,
+        "n_no_answer": 8
+      }
+    },
+    "bm25": {
+      "all": {
+        "n": 47,
+        "hit@1": 0.596,
+        "hit@3": 0.66,
+        "mrr@10": 0.648
+      },
+      "paraphrase": {
+        "n": 31,
+        "hit@1": 0.387,
+        "hit@3": 0.484,
+        "mrr@10": 0.466
+      },
+      "keyword": {
+        "n": 16,
+        "hit@1": 1.0,
+        "hit@3": 1.0,
+        "mrr@10": 1.0
+      }
+    },
+    "hybrid_rrf": {
+      "all": {
+        "n": 47,
+        "hit@1": 0.745,
+        "hit@3": 0.872,
+        "mrr@10": 0.823,
+        "strong_and_correct": 0.383,
+        "shown_and_correct": 0.723,
+        "no_answer_rejected": 1.0,
+        "n_no_answer": 8
+      },
+      "paraphrase": {
+        "n": 31,
+        "hit@1": 0.613,
+        "hit@3": 0.806,
+        "mrr@10": 0.731,
+        "strong_and_correct": 0.419,
+        "shown_and_correct": 0.613,
+        "no_answer_rejected": 1.0,
+        "n_no_answer": 8
+      },
+      "keyword": {
+        "n": 16,
+        "hit@1": 1.0,
+        "hit@3": 1.0,
+        "mrr@10": 1.0,
+        "strong_and_correct": 0.312,
+        "shown_and_correct": 0.938,
+        "no_answer_rejected": 1.0,
+        "n_no_answer": 8
+      }
+    },
+    "hybrid": {
+      "all": {
+        "n": 47,
+        "hit@1": 0.936,
+        "hit@3": 1.0,
+        "mrr@10": 0.965,
+        "strong_and_correct": 0.511,
+        "shown_and_correct": 0.915,
+        "no_answer_rejected": 1.0,
+        "n_no_answer": 8
+      },
+      "paraphrase": {
+        "n": 31,
+        "hit@1": 0.903,
+        "hit@3": 1.0,
+        "mrr@10": 0.946,
+        "strong_and_correct": 0.613,
+        "shown_and_correct": 0.903,
+        "no_answer_rejected": 1.0,
+        "n_no_answer": 8
+      },
+      "keyword": {
+        "n": 16,
+        "hit@1": 1.0,
+        "hit@3": 1.0,
+        "mrr@10": 1.0,
+        "strong_and_correct": 0.312,
+        "shown_and_correct": 0.938,
+        "no_answer_rejected": 1.0,
+        "n_no_answer": 8
+      }
+    }
+  },
+  "rows": [
+    {
+      "q": "I forgot my login, how can I get back into my account?",
+      "expected": "account_faq-1",
+      "type": "paraphrase",
+      "dense": {
+        "top": [
+          "account_faq-1",
+          "account_faq-3",
+          "returns_policy-7"
+        ],
+        "rank": 1,
+        "top_score": 0.621,
+        "verdict": "strong"
+      },
+      "bm25": {
+        "top": [
+          "account_faq-1",
+          "products_faq-3",
+          "account_faq-3"
+        ],
+        "rank": 1,
+        "top_score": null,
+        "verdict": null
+      },
+      "hybrid_rrf": {
+        "top": [
+          "account_faq-1",
+          "account_faq-3",
+          "orders_faq-6"
+        ],
+        "rank": 1,
+        "top_score": 0.621,
+        "verdict": "strong"
+      },
+      "hybrid": {
+        "top": [
+          "account_faq-1",
+          "account_faq-3",
+          "account_faq-2"
+        ],
+        "rank": 1,
+        "top_score": 0.621,
+        "verdict": "strong"
+      }
+    },
+    {
+      "q": "how do I switch the email on my profile",
+      "expected": "account_faq-2",
+      "type": "paraphrase",
+      "dense": {
+        "top": [
+          "account_faq-2",
+          "account_faq-3",
+          "account_faq-1"
+        ],
+        "rank": 1,
+        "top_score": 0.69,
+        "verdict": "strong"
+      },
+      "bm25": {
+        "top": [
+          "account_faq-2",
+          "account_faq-4",
+          "orders_faq-6"
+        ],
+        "rank": 1,
+        "top_score": null,
+        "verdict": null
+      },
+      "hybrid_rrf": {
+        "top": [
+          "account_faq-2",
+          "account_faq-4",
+          "orders_faq-6"
+        ],
+        "rank": 1,
+        "top_score": 0.69,
+        "verdict": "strong"
+      },
+      "hybrid": {
+        "top": [
+          "account_faq-2",
+          "account_faq-3",
+          "account_faq-1"
+        ],
+        "rank": 1,
+        "top_score": 0.69,
+        "verdict": "strong"
+      }
+    },
+    {
+      "q": "I want to close my NovaShop account permanently",
+      "expected": "account_faq-3",
+      "type": "paraphrase",
+      "dense": {
+        "top": [
+          "account_faq-3",
+          "account_faq-6",
+          "account_faq-4"
+        ],
+        "rank": 1,
+        "top_score": 0.528,
+        "verdict": "weak"
+      },
+      "bm25": {
+        "top": [
+          "payments_faq-2",
+          "account_faq-3",
+          "orders_faq-6"
+        ],
+        "rank": 2,
+        "top_score": null,
+        "verdict": null
+      },
+      "hybrid_rrf": {
+        "top": [
+          "account_faq-3",
+          "payments_faq-2",
+          "account_faq-6"
+        ],
+        "rank": 1,
+        "top_score": 0.528,
+        "verdict": "weak"
+      },
+      "hybrid": {
+        "top": [
+          "account_faq-3",
+          "account_faq-6",
+          "payments_faq-2"
+        ],
+        "rank": 1,
+        "top_score": 0.528,
+        "verdict": "weak"
+      }
+    },
+    {
+      "q": "stop sending me promotional newsletters",
+      "expected": "account_faq-4",
+      "type": "paraphrase",
+      "dense": {
+        "top": [
+          "account_faq-4",
+          "account_faq-3",
+          "account_faq-2"
+        ],
+        "rank": 1,
+        "top_score": 0.639,
+        "verdict": "strong"
+      },
+      "bm25": {
+        "top": [
+          "account_faq-4",
+          "returns_policy-7",
+          "account_faq-2"
+        ],
+        "rank": 1,
+        "top_score": null,
+        "verdict": null
+      },
+      "hybrid_rrf": {
+        "top": [
+          "account_faq-4",
+          "account_faq-2",
+          "account_faq-3"
+        ],
+        "rank": 1,
+        "top_score": 0.639,
+        "verdict": "strong"
+      },
+      "hybrid": {
+        "top": [
+          "account_faq-4",
+          "account_faq-2",
+          "account_faq-3"
+        ],
+        "rank": 1,
+        "top_score": 0.639,
+        "verdict": "strong"
+      }
+    },
+    {
+      "q": "is it safe to enter my credit card on your site",
+      "expected": "account_faq-5",
+      "type": "paraphrase",
+      "dense": {
+        "top": [
+          "account_faq-5",
+          "payments_faq-2",
+          "cart_faq-2"
+        ],
+        "rank": 1,
+        "top_score": 0.601,
+        "verdict": "strong"
+      },
+      "bm25": {
+        "top": [
+          "payments_faq-6",
+          "returns_policy-6",
+          "account_faq-2"
+        ],
+        "rank": 4,
+        "top_score": null,
+        "verdict": null
+      },
+      "hybrid_rrf": {
+        "top": [
+          "account_faq-5",
+          "payments_faq-6",
+          "payments_faq-2"
+        ],
+        "rank": 1,
+        "top_score": 0.601,
+        "verdict": "strong"
+      },
+      "hybrid": {
+        "top": [
+          "account_faq-5",
+          "payments_faq-2",
+          "payments_faq-6"
+        ],
+        "rank": 1,
+        "top_score": 0.601,
+        "verdict": "strong"
+      }
+    },
+    {
+      "q": "something I added to my basket is gone",
+      "expected": "cart_faq-1",
+      "type": "paraphrase",
+      "dense": {
+        "top": [
+          "cart_faq-1",
+          "cart_faq-4",
+          "cart_faq-2"
+        ],
+        "rank": 1,
+        "top_score": 0.691,
+        "verdict": "strong"
+      },
+      "bm25": {
+        "top": [
+          "cart_faq-2",
+          "orders_faq-4",
+          "orders_faq-7"
+        ],
+        "rank": null,
+        "top_score": null,
+        "verdict": null
+      },
+      "hybrid_rrf": {
+        "top": [
+          "cart_faq-2",
+          "orders_faq-4",
+          "cart_faq-1"
+        ],
+        "rank": 3,
+        "top_score": 0.487,
+        "verdict": "weak"
+      },
+      "hybrid": {
+        "top": [
+          "cart_faq-1",
+          "cart_faq-2",
+          "cart_faq-4"
+        ],
+        "rank": 1,
+        "top_score": 0.691,
+        "verdict": "strong"
+      }
+    },
+    {
+      "q": "if I put something in the basket is it held for me",
+      "expected": "cart_faq-2",
+      "type": "paraphrase",
+      "dense": {
+        "top": [
+          "cart_faq-2",
+          "cart_faq-5",
+          "orders_faq-4"
+        ],
+        "rank": 1,
+        "top_score": 0.579,
+        "verdict": "weak"
+      },
+      "bm25": {
+        "top": [],
+        "rank": null,
+        "top_score": null,
+        "verdict": null
+      },
+      "hybrid_rrf": {
+        "top": [
+          "cart_faq-2",
+          "cart_faq-5",
+          "orders_faq-4"
+        ],
+        "rank": 1,
+        "top_score": 0.579,
+        "verdict": "weak"
+      },
+      "hybrid": {
+        "top": [
+          "cart_faq-2",
+          "cart_faq-5",
+          "orders_faq-4"
+        ],
+        "rank": 1,
+        "top_score": 0.579,
+        "verdict": "weak"
+      }
+    },
+    {
+      "q": "what's the max quantity of one thing I can buy",
+      "expected": "cart_faq-3",
+      "type": "paraphrase",
+      "dense": {
+        "top": [
+          "cart_faq-3",
+          "orders_faq-8",
+          "cart_faq-6"
+        ],
+        "rank": 1,
+        "top_score": 0.741,
+        "verdict": "strong"
+      },
+      "bm25": {
+        "top": [
+          "cart_faq-3",
+          "payments_faq-8",
+          "orders_faq-8"
+        ],
+        "rank": 1,
+        "top_score": null,
+        "verdict": null
+      },
+      "hybrid_rrf": {
+        "top": [
+          "cart_faq-3",
+          "orders_faq-8",
+          "payments_faq-8"
+        ],
+        "rank": 1,
+        "top_score": 0.741,
+        "verdict": "strong"
+      },
+      "hybrid": {
+        "top": [
+          "cart_faq-3",
+          "orders_faq-8",
+          "cart_faq-6"
+        ],
+        "rank": 1,
+        "top_score": 0.741,
+        "verdict": "strong"
+      }
+    },
+    {
+      "q": "the cost of an item in my basket went up",
+      "expected": "cart_faq-4",
+      "type": "paraphrase",
+      "dense": {
+        "top": [
+          "cart_faq-4",
+          "cart_faq-1",
+          "payments_faq-5"
+        ],
+        "rank": 1,
+        "top_score": 0.712,
+        "verdict": "strong"
+      },
+      "bm25": {
+        "top": [
+          "shipping_faq-2",
+          "orders_faq-3",
+          "returns_policy-3"
+        ],
+        "rank": null,
+        "top_score": null,
+        "verdict": null
+      },
+      "hybrid_rrf": {
+        "top": [
+          "cart_faq-1",
+          "cart_faq-3",
+          "orders_faq-3"
+        ],
+        "rank": 6,
+        "top_score": 0.562,
+        "verdict": "weak"
+      },
+      "hybrid": {
+        "top": [
+          "cart_faq-4",
+          "cart_faq-1",
+          "payments_faq-5"
+        ],
+        "rank": 1,
+        "top_score": 0.712,
+        "verdict": "strong"
+      }
+    },
+    {
+      "q": "can I still change my order after placing it",
+      "expected": "orders_faq-2",
+      "type": "paraphrase",
+      "dense": {
+        "top": [
+          "orders_faq-2",
+          "orders_faq-4",
+          "orders_faq-1"
+        ],
+        "rank": 1,
+        "top_score": 0.799,
+        "verdict": "strong"
+      },
+      "bm25": {
+        "top": [
+          "orders_faq-2",
+          "orders_faq-4",
+          "payments_faq-5"
+        ],
+        "rank": 1,
+        "top_score": null,
+        "verdict": null
+      },
+      "hybrid_rrf": {
+        "top": [
+          "orders_faq-2",
+          "orders_faq-4",
+          "orders_faq-1"
+        ],
+        "rank": 1,
+        "top_score": 0.799,
+        "verdict": "strong"
+      },
+      "hybrid": {
+        "top": [
+          "orders_faq-2",
+          "orders_faq-4",
+          "orders_faq-1"
+        ],
+        "rank": 1,
+        "top_score": 0.799,
+        "verdict": "strong"
+      }
+    },
+    {
+      "q": "how can I tell if my purchase was successful",
+      "expected": "orders_faq-3",
+      "type": "paraphrase",
+      "dense": {
+        "top": [
+          "orders_faq-3",
+          "orders_faq-1",
+          "shipping_faq-5"
+        ],
+        "rank": 1,
+        "top_score": 0.686,
+        "verdict": "strong"
+      },
+      "bm25": {
+        "top": [
+          "payments_faq-4",
+          "payments_faq-8"
+        ],
+        "rank": null,
+        "top_score": null,
+        "verdict": null
+      },
+      "hybrid_rrf": {
+        "top": [
+          "payments_faq-8",
+          "payments_faq-4",
+          "orders_faq-3"
+        ],
+        "rank": 3,
+        "top_score": 0.367,
+        "verdict": "none"
+      },
+      "hybrid": {
+        "top": [
+          "orders_faq-3",
+          "orders_faq-1",
+          "shipping_faq-5"
+        ],
+        "rank": 1,
+        "top_score": 0.686,
+        "verdict": "strong"
+      }
+    },
+    {
+      "q": "my purchase got cancelled, why?",
+      "expected": "orders_faq-5",
+      "type": "paraphrase",
+      "dense": {
+        "top": [
+          "orders_faq-5",
+          "payments_faq-4",
+          "orders_faq-2"
+        ],
+        "rank": 1,
+        "top_score": 0.788,
+        "verdict": "strong"
+      },
+      "bm25": {
+        "top": [
+          "orders_faq-5",
+          "orders_faq-2",
+          "payments_faq-4"
+        ],
+        "rank": 1,
+        "top_score": null,
+        "verdict": null
+      },
+      "hybrid_rrf": {
+        "top": [
+          "orders_faq-5",
+          "payments_faq-4",
+          "orders_faq-2"
+        ],
+        "rank": 1,
+        "top_score": 0.788,
+        "verdict": "strong"
+      },
+      "hybrid": {
+        "top": [
+          "orders_faq-5",
+          "payments_faq-4",
+          "orders_faq-2"
+        ],
+        "rank": 1,
+        "top_score": 0.788,
+        "verdict": "strong"
+      }
+    },
+    {
+      "q": "do I need to sign up to buy something",
+      "expected": "orders_faq-6",
+      "type": "paraphrase",
+      "dense": {
+        "top": [
+          "orders_faq-6",
+          "cart_faq-2",
+          "cart_faq-6"
+        ],
+        "rank": 1,
+        "top_score": 0.566,
+        "verdict": "weak"
+      },
+      "bm25": {
+        "top": [
+          "cart_faq-3",
+          "account_faq-1",
+          "payments_faq-8"
+        ],
+        "rank": 5,
+        "top_score": null,
+        "verdict": null
+      },
+      "hybrid_rrf": {
+        "top": [
+          "cart_faq-3",
+          "orders_faq-6",
+          "payments_faq-8"
+        ],
+        "rank": 2,
+        "top_score": 0.4,
+        "verdict": "weak"
+      },
+      "hybrid": {
+        "top": [
+          "orders_faq-6",
+          "cart_faq-2",
+          "cart_faq-3"
+        ],
+        "rank": 1,
+        "top_score": 0.566,
+        "verdict": "weak"
+      }
+    },
+    {
+      "q": "how many days until I get my money back",
+      "expected": "payments_faq-1",
+      "type": "paraphrase",
+      "dense": {
+        "top": [
+          "payments_faq-1",
+          "payments_faq-8",
+          "orders_faq-5"
+        ],
+        "rank": 1,
+        "top_score": 0.573,
+        "verdict": "weak"
+      },
+      "bm25": {
+        "top": [
+          "products_faq-3",
+          "cart_faq-3",
+          "cart_faq-1"
+        ],
+        "rank": 8,
+        "top_score": null,
+        "verdict": null
+      },
+      "hybrid_rrf": {
+        "top": [
+          "payments_faq-1",
+          "shipping_faq-6",
+          "shipping_faq-3"
+        ],
+        "rank": 1,
+        "top_score": 0.573,
+        "verdict": "weak"
+      },
+      "hybrid": {
+        "top": [
+          "payments_faq-1",
+          "payments_faq-8",
+          "orders_faq-5"
+        ],
+        "rank": 1,
+        "top_score": 0.573,
+        "verdict": "weak"
+      }
+    },
+    {
+      "q": "my card was rejected at checkout",
+      "expected": "payments_faq-4",
+      "type": "paraphrase",
+      "dense": {
+        "top": [
+          "payments_faq-4",
+          "orders_faq-5",
+          "cart_faq-1"
+        ],
+        "rank": 1,
+        "top_score": 0.616,
+        "verdict": "strong"
+      },
+      "bm25": {
+        "top": [
+          "payments_faq-6",
+          "account_faq-5",
+          "shipping_faq-9"
+        ],
+        "rank": 9,
+        "top_score": null,
+        "verdict": null
+      },
+      "hybrid_rrf": {
+        "top": [
+          "account_faq-5",
+          "payments_faq-4",
+          "payments_faq-6"
+        ],
+        "rank": 2,
+        "top_score": 0.432,
+        "verdict": "weak"
+      },
+      "hybrid": {
+        "top": [
+          "payments_faq-4",
+          "orders_faq-5",
+          "account_faq-5"
+        ],
+        "rank": 1,
+        "top_score": 0.616,
+        "verdict": "strong"
+      }
+    },
+    {
+      "q": "I see two charges on my bank statement for one order",
+      "expected": "payments_faq-5",
+      "type": "paraphrase",
+      "dense": {
+        "top": [
+          "payments_faq-5",
+          "orders_faq-5",
+          "orders_faq-1"
+        ],
+        "rank": 1,
+        "top_score": 0.71,
+        "verdict": "strong"
+      },
+      "bm25": {
+        "top": [
+          "payments_faq-5",
+          "payments_faq-3",
+          "products_faq-6"
+        ],
+        "rank": 1,
+        "top_score": null,
+        "verdict": null
+      },
+      "hybrid_rrf": {
+        "top": [
+          "payments_faq-5",
+          "orders_faq-5",
+          "orders_faq-1"
+        ],
+        "rank": 1,
+        "top_score": 0.71,
+        "verdict": "strong"
+      },
+      "hybrid": {
+        "top": [
+          "payments_faq-5",
+          "orders_faq-5",
+          "orders_faq-1"
+        ],
+        "rank": 1,
+        "top_score": 0.71,
+        "verdict": "strong"
+      }
+    },
+    {
+      "q": "the thing I bought is now cheaper, can I get the difference back",
+      "expected": "payments_faq-8",
+      "type": "paraphrase",
+      "dense": {
+        "top": [
+          "payments_faq-8",
+          "returns_policy-6",
+          "returns_policy-5"
+        ],
+        "rank": 1,
+        "top_score": 0.663,
+        "verdict": "strong"
+      },
+      "bm25": {
+        "top": [
+          "payments_faq-8",
+          "products_faq-3",
+          "shipping_faq-7"
+        ],
+        "rank": 1,
+        "top_score": null,
+        "verdict": null
+      },
+      "hybrid_rrf": {
+        "top": [
+          "payments_faq-8",
+          "returns_policy-6",
+          "products_faq-3"
+        ],
+        "rank": 1,
+        "top_score": 0.663,
+        "verdict": "strong"
+      },
+      "hybrid": {
+        "top": [
+          "payments_faq-8",
+          "returns_policy-6",
+          "returns_policy-5"
+        ],
+        "rank": 1,
+        "top_score": 0.663,
+        "verdict": "strong"
+      }
+    },
+    {
+      "q": "what if the product breaks after a few months",
+      "expected": "products_faq-1",
+      "type": "paraphrase",
+      "dense": {
+        "top": [
+          "products_faq-1",
+          "returns_policy-4",
+          "products_faq-4"
+        ],
+        "rank": 1,
+        "top_score": 0.447,
+        "verdict": "weak"
+      },
+      "bm25": {
+        "top": [
+          "account_faq-6",
+          "products_faq-4",
+          "orders_faq-3"
+        ],
+        "rank": 4,
+        "top_score": null,
+        "verdict": null
+      },
+      "hybrid_rrf": {
+        "top": [
+          "products_faq-1",
+          "products_faq-4",
+          "products_faq-3"
+        ],
+        "rank": 1,
+        "top_score": 0.447,
+        "verdict": "weak"
+      },
+      "hybrid": {
+        "top": [
+          "products_faq-1",
+          "returns_policy-4",
+          "products_faq-4"
+        ],
+        "rank": 1,
+        "top_score": 0.447,
+        "verdict": "weak"
+      }
+    },
+    {
+      "q": "I'm between two sizes, which should I pick",
+      "expected": "products_faq-2",
+      "type": "paraphrase",
+      "dense": {
+        "top": [
+          "products_faq-2",
+          "returns_policy-5",
+          "shipping_faq-9"
+        ],
+        "rank": 1,
+        "top_score": 0.593,
+        "verdict": "weak"
+      },
+      "bm25": {
+        "top": [
+          "shipping_faq-6",
+          "products_faq-2",
+          "returns_policy-2"
+        ],
+        "rank": 2,
+        "top_score": null,
+        "verdict": null
+      },
+      "hybrid_rrf": {
+        "top": [
+          "products_faq-2",
+          "shipping_faq-6",
+          "returns_policy-5"
+        ],
+        "rank": 1,
+        "top_score": 0.593,
+        "verdict": "weak"
+      },
+      "hybrid": {
+        "top": [
+          "products_faq-2",
+          "returns_policy-5",
+          "shipping_faq-9"
+        ],
+        "rank": 1,
+        "top_score": 0.593,
+        "verdict": "weak"
+      }
+    },
+    {
+      "q": "when will a sold out product be available again",
+      "expected": "products_faq-3",
+      "type": "paraphrase",
+      "dense": {
+        "top": [
+          "products_faq-3",
+          "cart_faq-1",
+          "payments_faq-8"
+        ],
+        "rank": 1,
+        "top_score": 0.679,
+        "verdict": "strong"
+      },
+      "bm25": {
+        "top": [
+          "products_faq-3",
+          "returns_policy-7",
+          "products_faq-4"
+        ],
+        "rank": 1,
+        "top_score": null,
+        "verdict": null
+      },
+      "hybrid_rrf": {
+        "top": [
+          "products_faq-3",
+          "cart_faq-1",
+          "cart_faq-2"
+        ],
+        "rank": 1,
+        "top_score": 0.679,
+        "verdict": "strong"
+      },
+      "hybrid": {
+        "top": [
+          "products_faq-3",
+          "cart_faq-1",
+          "cart_faq-2"
+        ],
+        "rank": 1,
+        "top_score": 0.679,
+        "verdict": "strong"
+      }
+    },
+    {
+      "q": "can I send back something I don't like",
+      "expected": "returns_policy-1",
+      "type": "paraphrase",
+      "dense": {
+        "top": [
+          "returns_policy-6",
+          "returns_policy-1",
+          "returns_policy-2"
+        ],
+        "rank": 2,
+        "top_score": 0.671,
+        "verdict": "strong"
+      },
+      "bm25": {
+        "top": [
+          "returns_policy-4",
+          "products_faq-3",
+          "products_faq-5"
+        ],
+        "rank": null,
+        "top_score": null,
+        "verdict": null
+      },
+      "hybrid_rrf": {
+        "top": [
+          "returns_policy-4",
+          "returns_policy-7",
+          "returns_policy-6"
+        ],
+        "rank": 4,
+        "top_score": 0.489,
+        "verdict": "weak"
+      },
+      "hybrid": {
+        "top": [
+          "returns_policy-6",
+          "returns_policy-1",
+          "returns_policy-2"
+        ],
+        "rank": 2,
+        "top_score": 0.671,
+        "verdict": "strong"
+      }
+    },
+    {
+      "q": "do I have to pay to send items back",
+      "expected": "returns_policy-3",
+      "type": "paraphrase",
+      "dense": {
+        "top": [
+          "returns_policy-3",
+          "returns_policy-1",
+          "returns_policy-2"
+        ],
+        "rank": 1,
+        "top_score": 0.585,
+        "verdict": "weak"
+      },
+      "bm25": {
+        "top": [
+          "products_faq-3",
+          "returns_policy-4",
+          "cart_faq-1"
+        ],
+        "rank": null,
+        "top_score": null,
+        "verdict": null
+      },
+      "hybrid_rrf": {
+        "top": [
+          "returns_policy-4",
+          "returns_policy-7",
+          "cart_faq-3"
+        ],
+        "rank": 4,
+        "top_score": 0.455,
+        "verdict": "weak"
+      },
+      "hybrid": {
+        "top": [
+          "returns_policy-3",
+          "returns_policy-1",
+          "returns_policy-4"
+        ],
+        "rank": 1,
+        "top_score": 0.585,
+        "verdict": "weak"
+      }
+    },
+    {
+      "q": "my parcel came broken",
+      "expected": "returns_policy-4",
+      "type": "paraphrase",
+      "dense": {
+        "top": [
+          "returns_policy-4",
+          "shipping_faq-7",
+          "orders_faq-5"
+        ],
+        "rank": 1,
+        "top_score": 0.519,
+        "verdict": "weak"
+      },
+      "bm25": {
+        "top": [
+          "shipping_faq-6",
+          "shipping_faq-7"
+        ],
+        "rank": null,
+        "top_score": null,
+        "verdict": null
+      },
+      "hybrid_rrf": {
+        "top": [
+          "shipping_faq-7",
+          "shipping_faq-6",
+          "returns_policy-4"
+        ],
+        "rank": 3,
+        "top_score": 0.481,
+        "verdict": "weak"
+      },
+      "hybrid": {
+        "top": [
+          "shipping_faq-7",
+          "returns_policy-4",
+          "orders_faq-5"
+        ],
+        "rank": 2,
+        "top_score": 0.481,
+        "verdict": "weak"
+      }
+    },
+    {
+      "q": "can I swap my shirt for a bigger size",
+      "expected": "returns_policy-5",
+      "type": "paraphrase",
+      "dense": {
+        "top": [
+          "returns_policy-5",
+          "products_faq-2",
+          "orders_faq-2"
+        ],
+        "rank": 1,
+        "top_score": 0.644,
+        "verdict": "strong"
+      },
+      "bm25": {
+        "top": [
+          "products_faq-2",
+          "returns_policy-5"
+        ],
+        "rank": 2,
+        "top_score": null,
+        "verdict": null
+      },
+      "hybrid_rrf": {
+        "top": [
+          "returns_policy-5",
+          "products_faq-2",
+          "orders_faq-2"
+        ],
+        "rank": 1,
+        "top_score": 0.644,
+        "verdict": "strong"
+      },
+      "hybrid": {
+        "top": [
+          "returns_policy-5",
+          "products_faq-2",
+          "orders_faq-2"
+        ],
+        "rank": 1,
+        "top_score": 0.644,
+        "verdict": "strong"
+      }
+    },
+    {
+      "q": "someone gave me a present I don't want, can I send it back",
+      "expected": "returns_policy-6",
+      "type": "paraphrase",
+      "dense": {
+        "top": [
+          "returns_policy-6",
+          "returns_policy-1",
+          "returns_policy-2"
+        ],
+        "rank": 1,
+        "top_score": 0.701,
+        "verdict": "strong"
+      },
+      "bm25": {
+        "top": [
+          "returns_policy-4",
+          "products_faq-3",
+          "products_faq-5"
+        ],
+        "rank": null,
+        "top_score": null,
+        "verdict": null
+      },
+      "hybrid_rrf": {
+        "top": [
+          "returns_policy-4",
+          "returns_policy-7",
+          "shipping_faq-7"
+        ],
+        "rank": 4,
+        "top_score": 0.421,
+        "verdict": "weak"
+      },
+      "hybrid": {
+        "top": [
+          "returns_policy-6",
+          "returns_policy-1",
+          "returns_policy-4"
+        ],
+        "rank": 1,
+        "top_score": 0.701,
+        "verdict": "strong"
+      }
+    },
+    {
+      "q": "how fast will my package arrive",
+      "expected": "shipping_faq-3",
+      "type": "paraphrase",
+      "dense": {
+        "top": [
+          "shipping_faq-5",
+          "shipping_faq-3",
+          "orders_faq-1"
+        ],
+        "rank": 2,
+        "top_score": 0.537,
+        "verdict": "weak"
+      },
+      "bm25": {
+        "top": [
+          "shipping_faq-5",
+          "shipping_faq-7",
+          "account_faq-4"
+        ],
+        "rank": null,
+        "top_score": null,
+        "verdict": null
+      },
+      "hybrid_rrf": {
+        "top": [
+          "shipping_faq-5",
+          "shipping_faq-7",
+          "shipping_faq-3"
+        ],
+        "rank": 3,
+        "top_score": 0.537,
+        "verdict": "weak"
+      },
+      "hybrid": {
+        "top": [
+          "shipping_faq-5",
+          "shipping_faq-7",
+          "shipping_faq-3"
+        ],
+        "rank": 3,
+        "top_score": 0.537,
+        "verdict": "weak"
+      }
+    },
+    {
+      "q": "do you send orders abroad",
+      "expected": "shipping_faq-4",
+      "type": "paraphrase",
+      "dense": {
+        "top": [
+          "shipping_faq-4",
+          "orders_faq-8",
+          "shipping_faq-8"
+        ],
+        "rank": 1,
+        "top_score": 0.599,
+        "verdict": "weak"
+      },
+      "bm25": {
+        "top": [
+          "returns_policy-7",
+          "account_faq-2",
+          "returns_policy-4"
+        ],
+        "rank": null,
+        "top_score": null,
+        "verdict": null
+      },
+      "hybrid_rrf": {
+        "top": [
+          "orders_faq-1",
+          "orders_faq-3",
+          "cart_faq-6"
+        ],
+        "rank": 6,
+        "top_score": 0.416,
+        "verdict": "weak"
+      },
+      "hybrid": {
+        "top": [
+          "shipping_faq-4",
+          "orders_faq-8",
+          "shipping_faq-8"
+        ],
+        "rank": 1,
+        "top_score": 0.599,
+        "verdict": "weak"
+      }
+    },
+    {
+      "q": "my tracking has been stuck for days",
+      "expected": "shipping_faq-6",
+      "type": "paraphrase",
+      "dense": {
+        "top": [
+          "shipping_faq-6",
+          "shipping_faq-5",
+          "shipping_faq-7"
+        ],
+        "rank": 1,
+        "top_score": 0.735,
+        "verdict": "strong"
+      },
+      "bm25": {
+        "top": [
+          "shipping_faq-6",
+          "shipping_faq-5",
+          "products_faq-2"
+        ],
+        "rank": 1,
+        "top_score": null,
+        "verdict": null
+      },
+      "hybrid_rrf": {
+        "top": [
+          "shipping_faq-6",
+          "shipping_faq-5",
+          "shipping_faq-3"
+        ],
+        "rank": 1,
+        "top_score": 0.735,
+        "verdict": "strong"
+      },
+      "hybrid": {
+        "top": [
+          "shipping_faq-6",
+          "shipping_faq-5",
+          "shipping_faq-7"
+        ],
+        "rank": 1,
+        "top_score": 0.735,
+        "verdict": "strong"
+      }
+    },
+    {
+      "q": "it says delivered but there's nothing at my door",
+      "expected": "shipping_faq-7",
+      "type": "paraphrase",
+      "dense": {
+        "top": [
+          "shipping_faq-7",
+          "orders_faq-1",
+          "orders_faq-3"
+        ],
+        "rank": 1,
+        "top_score": 0.626,
+        "verdict": "strong"
+      },
+      "bm25": {
+        "top": [
+          "shipping_faq-7",
+          "shipping_faq-8",
+          "orders_faq-1"
+        ],
+        "rank": 1,
+        "top_score": null,
+        "verdict": null
+      },
+      "hybrid_rrf": {
+        "top": [
+          "shipping_faq-7",
+          "orders_faq-1",
+          "shipping_faq-8"
+        ],
+        "rank": 1,
+        "top_score": 0.626,
+        "verdict": "strong"
+      },
+      "hybrid": {
+        "top": [
+          "shipping_faq-7",
+          "orders_faq-1",
+          "shipping_faq-8"
+        ],
+        "rank": 1,
+        "top_score": 0.626,
+        "verdict": "strong"
+      }
+    },
+    {
+      "q": "can I pick the day my parcel arrives",
+      "expected": "shipping_faq-9",
+      "type": "paraphrase",
+      "dense": {
+        "top": [
+          "shipping_faq-9",
+          "orders_faq-2",
+          "shipping_faq-5"
+        ],
+        "rank": 1,
+        "top_score": 0.694,
+        "verdict": "strong"
+      },
+      "bm25": {
+        "top": [
+          "shipping_faq-3",
+          "shipping_faq-7",
+          "returns_policy-4"
+        ],
+        "rank": null,
+        "top_score": null,
+        "verdict": null
+      },
+      "hybrid_rrf": {
+        "top": [
+          "shipping_faq-3",
+          "shipping_faq-7",
+          "shipping_faq-6"
+        ],
+        "rank": 4,
+        "top_score": 0.352,
+        "verdict": "none"
+      },
+      "hybrid": {
+        "top": [
+          "shipping_faq-9",
+          "orders_faq-2",
+          "shipping_faq-5"
+        ],
+        "rank": 1,
+        "top_score": 0.694,
+        "verdict": "strong"
+      }
+    },
+    {
+      "q": "what does delivery cost",
+      "expected": "shipping_faq-2",
+      "type": "paraphrase",
+      "dense": {
+        "top": [
+          "shipping_faq-3",
+          "shipping_faq-2",
+          "shipping_faq-8"
+        ],
+        "rank": 2,
+        "top_score": 0.576,
+        "verdict": "weak"
+      },
+      "bm25": {
+        "top": [
+          "shipping_faq-2",
+          "returns_policy-3",
+          "shipping_faq-9"
+        ],
+        "rank": 1,
+        "top_score": null,
+        "verdict": null
+      },
+      "hybrid_rrf": {
+        "top": [
+          "shipping_faq-2",
+          "shipping_faq-3",
+          "returns_policy-3"
+        ],
+        "rank": 1,
+        "top_score": 0.55,
+        "verdict": "weak"
+      },
+      "hybrid": {
+        "top": [
+          "shipping_faq-2",
+          "shipping_faq-3",
+          "shipping_faq-8"
+        ],
+        "rank": 1,
+        "top_score": 0.55,
+        "verdict": "weak"
+      }
+    },
+    {
+      "q": "Klarna",
+      "expected": "payments_faq-3",
+      "type": "keyword",
+      "dense": {
+        "top": [
+          "payments_faq-3",
+          "payments_faq-2",
+          "orders_faq-6"
+        ],
+        "rank": 1,
+        "top_score": 0.507,
+        "verdict": "weak"
+      },
+      "bm25": {
+        "top": [
+          "payments_faq-3"
+        ],
+        "rank": 1,
+        "top_score": null,
+        "verdict": null
+      },
+      "hybrid_rrf": {
+        "top": [
+          "payments_faq-3",
+          "payments_faq-2",
+          "orders_faq-6"
+        ],
+        "rank": 1,
+        "top_score": 0.507,
+        "verdict": "weak"
+      },
+      "hybrid": {
+        "top": [
+          "payments_faq-3",
+          "payments_faq-2",
+          "orders_faq-6"
+        ],
+        "rank": 1,
+        "top_score": 0.507,
+        "verdict": "weak"
+      }
+    },
+    {
+      "q": "do you take American Express?",
+      "expected": "payments_faq-2",
+      "type": "keyword",
+      "dense": {
+        "top": [
+          "account_faq-6",
+          "payments_faq-2",
+          "shipping_faq-4"
+        ],
+        "rank": 2,
+        "top_score": 0.416,
+        "verdict": "weak"
+      },
+      "bm25": {
+        "top": [
+          "payments_faq-2",
+          "shipping_faq-3",
+          "products_faq-6"
+        ],
+        "rank": 1,
+        "top_score": null,
+        "verdict": null
+      },
+      "hybrid_rrf": {
+        "top": [
+          "payments_faq-2",
+          "shipping_faq-8",
+          "account_faq-6"
+        ],
+        "rank": 1,
+        "top_score": 0.388,
+        "verdict": "none"
+      },
+      "hybrid": {
+        "top": [
+          "payments_faq-2",
+          "account_faq-6",
+          "shipping_faq-4"
+        ],
+        "rank": 1,
+        "top_score": 0.388,
+        "verdict": "none"
+      }
+    },
+    {
+      "q": "NovaPoints",
+      "expected": "account_faq-6",
+      "type": "keyword",
+      "dense": {
+        "top": [
+          "account_faq-6",
+          "payments_faq-2",
+          "cart_faq-5"
+        ],
+        "rank": 1,
+        "top_score": 0.465,
+        "verdict": "weak"
+      },
+      "bm25": {
+        "top": [
+          "account_faq-6"
+        ],
+        "rank": 1,
+        "top_score": null,
+        "verdict": null
+      },
+      "hybrid_rrf": {
+        "top": [
+          "account_faq-6",
+          "payments_faq-2",
+          "cart_faq-5"
+        ],
+        "rank": 1,
+        "top_score": 0.465,
+        "verdict": "weak"
+      },
+      "hybrid": {
+        "top": [
+          "account_faq-6",
+          "payments_faq-2",
+          "cart_faq-5"
+        ],
+        "rank": 1,
+        "top_score": 0.465,
+        "verdict": "weak"
+      }
+    },
+    {
+      "q": "PO box",
+      "expected": "shipping_faq-8",
+      "type": "keyword",
+      "dense": {
+        "top": [
+          "shipping_faq-8",
+          "shipping_faq-1",
+          "shipping_faq-5"
+        ],
+        "rank": 1,
+        "top_score": 0.584,
+        "verdict": "weak"
+      },
+      "bm25": {
+        "top": [
+          "shipping_faq-8"
+        ],
+        "rank": 1,
+        "top_score": null,
+        "verdict": null
+      },
+      "hybrid_rrf": {
+        "top": [
+          "shipping_faq-8",
+          "shipping_faq-1",
+          "shipping_faq-5"
+        ],
+        "rank": 1,
+        "top_score": 0.584,
+        "verdict": "weak"
+      },
+      "hybrid": {
+        "top": [
+          "shipping_faq-8",
+          "shipping_faq-1",
+          "shipping_faq-5"
+        ],
+        "rank": 1,
+        "top_score": 0.584,
+        "verdict": "weak"
+      }
+    },
+    {
+      "q": "10,000 mAh power bank on a flight",
+      "expected": "products_faq-6",
+      "type": "keyword",
+      "dense": {
+        "top": [
+          "products_faq-6",
+          "products_faq-1",
+          "cart_faq-3"
+        ],
+        "rank": 1,
+        "top_score": 0.679,
+        "verdict": "strong"
+      },
+      "bm25": {
+        "top": [
+          "products_faq-6",
+          "payments_faq-4",
+          "cart_faq-3"
+        ],
+        "rank": 1,
+        "top_score": null,
+        "verdict": null
+      },
+      "hybrid_rrf": {
+        "top": [
+          "products_faq-6",
+          "cart_faq-3",
+          "products_faq-1"
+        ],
+        "rank": 1,
+        "top_score": 0.679,
+        "verdict": "strong"
+      },
+      "hybrid": {
+        "top": [
+          "products_faq-6",
+          "products_faq-1",
+          "cart_faq-3"
+        ],
+        "rank": 1,
+        "top_score": 0.679,
+        "verdict": "strong"
+      }
+    },
+    {
+      "q": "merino socks",
+      "expected": "products_faq-5",
+      "type": "keyword",
+      "dense": {
+        "top": [
+          "products_faq-5",
+          "returns_policy-5",
+          "cart_faq-6"
+        ],
+        "rank": 1,
+        "top_score": 0.594,
+        "verdict": "weak"
+      },
+      "bm25": {
+        "top": [
+          "products_faq-5"
+        ],
+        "rank": 1,
+        "top_score": null,
+        "verdict": null
+      },
+      "hybrid_rrf": {
+        "top": [
+          "products_faq-5",
+          "returns_policy-5",
+          "cart_faq-6"
+        ],
+        "rank": 1,
+        "top_score": 0.594,
+        "verdict": "weak"
+      },
+      "hybrid": {
+        "top": [
+          "products_faq-5",
+          "returns_policy-5",
+          "cart_faq-6"
+        ],
+        "rank": 1,
+        "top_score": 0.594,
+        "verdict": "weak"
+      }
+    },
+    {
+      "q": "PCI compliant",
+      "expected": "account_faq-5",
+      "type": "keyword",
+      "dense": {
+        "top": [
+          "account_faq-5",
+          "payments_faq-2",
+          "payments_faq-4"
+        ],
+        "rank": 1,
+        "top_score": 0.363,
+        "verdict": "none"
+      },
+      "bm25": {
+        "top": [
+          "account_faq-5"
+        ],
+        "rank": 1,
+        "top_score": null,
+        "verdict": null
+      },
+      "hybrid_rrf": {
+        "top": [
+          "account_faq-5",
+          "payments_faq-2",
+          "payments_faq-4"
+        ],
+        "rank": 1,
+        "top_score": 0.363,
+        "verdict": "weak"
+      },
+      "hybrid": {
+        "top": [
+          "account_faq-5",
+          "payments_faq-2",
+          "payments_faq-4"
+        ],
+        "rank": 1,
+        "top_score": 0.363,
+        "verdict": "weak"
+      }
+    },
+    {
+      "q": "promo code",
+      "expected": "payments_faq-6",
+      "type": "keyword",
+      "dense": {
+        "top": [
+          "payments_faq-6",
+          "payments_faq-8",
+          "account_faq-6"
+        ],
+        "rank": 1,
+        "top_score": 0.539,
+        "verdict": "weak"
+      },
+      "bm25": {
+        "top": [
+          "payments_faq-6"
+        ],
+        "rank": 1,
+        "top_score": null,
+        "verdict": null
+      },
+      "hybrid_rrf": {
+        "top": [
+          "payments_faq-6",
+          "payments_faq-8",
+          "account_faq-6"
+        ],
+        "rank": 1,
+        "top_score": 0.539,
+        "verdict": "weak"
+      },
+      "hybrid": {
+        "top": [
+          "payments_faq-6",
+          "payments_faq-8",
+          "account_faq-6"
+        ],
+        "rank": 1,
+        "top_score": 0.539,
+        "verdict": "weak"
+      }
+    },
+    {
+      "q": "sales tax",
+      "expected": "payments_faq-7",
+      "type": "keyword",
+      "dense": {
+        "top": [
+          "payments_faq-7",
+          "payments_faq-8",
+          "returns_policy-3"
+        ],
+        "rank": 1,
+        "top_score": 0.564,
+        "verdict": "weak"
+      },
+      "bm25": {
+        "top": [
+          "payments_faq-7",
+          "account_faq-3",
+          "payments_faq-8"
+        ],
+        "rank": 1,
+        "top_score": null,
+        "verdict": null
+      },
+      "hybrid_rrf": {
+        "top": [
+          "payments_faq-7",
+          "payments_faq-8",
+          "account_faq-3"
+        ],
+        "rank": 1,
+        "top_score": 0.564,
+        "verdict": "weak"
+      },
+      "hybrid": {
+        "top": [
+          "payments_faq-7",
+          "payments_faq-8",
+          "returns_policy-3"
+        ],
+        "rank": 1,
+        "top_score": 0.564,
+        "verdict": "weak"
+      }
+    },
+    {
+      "q": "gift wrapping $4.99",
+      "expected": "orders_faq-7",
+      "type": "keyword",
+      "dense": {
+        "top": [
+          "orders_faq-7",
+          "returns_policy-6",
+          "shipping_faq-2"
+        ],
+        "rank": 1,
+        "top_score": 0.635,
+        "verdict": "strong"
+      },
+      "bm25": {
+        "top": [
+          "orders_faq-7",
+          "returns_policy-6",
+          "payments_faq-6"
+        ],
+        "rank": 1,
+        "top_score": null,
+        "verdict": null
+      },
+      "hybrid_rrf": {
+        "top": [
+          "orders_faq-7",
+          "returns_policy-6",
+          "shipping_faq-2"
+        ],
+        "rank": 1,
+        "top_score": 0.635,
+        "verdict": "strong"
+      },
+      "hybrid": {
+        "top": [
+          "orders_faq-7",
+          "returns_policy-6",
+          "shipping_faq-2"
+        ],
+        "rank": 1,
+        "top_score": 0.635,
+        "verdict": "strong"
+      }
+    },
+    {
+      "q": "20 units business pricing",
+      "expected": "orders_faq-8",
+      "type": "keyword",
+      "dense": {
+        "top": [
+          "orders_faq-8",
+          "cart_faq-6",
+          "cart_faq-3"
+        ],
+        "rank": 1,
+        "top_score": 0.589,
+        "verdict": "weak"
+      },
+      "bm25": {
+        "top": [
+          "orders_faq-8",
+          "payments_faq-7",
+          "shipping_faq-3"
+        ],
+        "rank": 1,
+        "top_score": null,
+        "verdict": null
+      },
+      "hybrid_rrf": {
+        "top": [
+          "orders_faq-8",
+          "payments_faq-7",
+          "cart_faq-4"
+        ],
+        "rank": 1,
+        "top_score": 0.589,
+        "verdict": "weak"
+      },
+      "hybrid": {
+        "top": [
+          "orders_faq-8",
+          "cart_faq-6",
+          "cart_faq-3"
+        ],
+        "rank": 1,
+        "top_score": 0.589,
+        "verdict": "weak"
+      }
+    },
+    {
+      "q": "lost return label",
+      "expected": "returns_policy-7",
+      "type": "keyword",
+      "dense": {
+        "top": [
+          "returns_policy-7",
+          "returns_policy-2",
+          "returns_policy-1"
+        ],
+        "rank": 1,
+        "top_score": 0.68,
+        "verdict": "strong"
+      },
+      "bm25": {
+        "top": [
+          "returns_policy-7",
+          "returns_policy-1",
+          "returns_policy-3"
+        ],
+        "rank": 1,
+        "top_score": null,
+        "verdict": null
+      },
+      "hybrid_rrf": {
+        "top": [
+          "returns_policy-7",
+          "returns_policy-1",
+          "returns_policy-2"
+        ],
+        "rank": 1,
+        "top_score": 0.68,
+        "verdict": "strong"
+      },
+      "hybrid": {
+        "top": [
+          "returns_policy-7",
+          "returns_policy-1",
+          "returns_policy-2"
+        ],
+        "rank": 1,
+        "top_score": 0.68,
+        "verdict": "strong"
+      }
+    },
+    {
+      "q": "Express $9.99",
+      "expected": "shipping_faq-2",
+      "type": "keyword",
+      "dense": {
+        "top": [
+          "shipping_faq-2",
+          "orders_faq-7",
+          "returns_policy-3"
+        ],
+        "rank": 1,
+        "top_score": 0.445,
+        "verdict": "weak"
+      },
+      "bm25": {
+        "top": [
+          "shipping_faq-2",
+          "shipping_faq-8",
+          "orders_faq-7"
+        ],
+        "rank": 1,
+        "top_score": null,
+        "verdict": null
+      },
+      "hybrid_rrf": {
+        "top": [
+          "shipping_faq-2",
+          "orders_faq-7",
+          "payments_faq-2"
+        ],
+        "rank": 1,
+        "top_score": 0.445,
+        "verdict": "weak"
+      },
+      "hybrid": {
+        "top": [
+          "shipping_faq-2",
+          "orders_faq-7",
+          "returns_policy-3"
+        ],
+        "rank": 1,
+        "top_score": 0.445,
+        "verdict": "weak"
+      }
+    },
+    {
+      "q": "Save for later",
+      "expected": "cart_faq-5",
+      "type": "keyword",
+      "dense": {
+        "top": [
+          "cart_faq-5",
+          "cart_faq-1",
+          "cart_faq-2"
+        ],
+        "rank": 1,
+        "top_score": 0.731,
+        "verdict": "strong"
+      },
+      "bm25": {
+        "top": [
+          "cart_faq-5",
+          "orders_faq-6",
+          "cart_faq-1"
+        ],
+        "rank": 1,
+        "top_score": null,
+        "verdict": null
+      },
+      "hybrid_rrf": {
+        "top": [
+          "cart_faq-5",
+          "cart_faq-1",
+          "orders_faq-6"
+        ],
+        "rank": 1,
+        "top_score": 0.731,
+        "verdict": "strong"
+      },
+      "hybrid": {
+        "top": [
+          "cart_faq-5",
+          "cart_faq-1",
+          "cart_faq-2"
+        ],
+        "rank": 1,
+        "top_score": 0.731,
+        "verdict": "strong"
+      }
+    },
+    {
+      "q": "minimum order value",
+      "expected": "cart_faq-6",
+      "type": "keyword",
+      "dense": {
+        "top": [
+          "cart_faq-6",
+          "orders_faq-8",
+          "orders_faq-6"
+        ],
+        "rank": 1,
+        "top_score": 0.74,
+        "verdict": "strong"
+      },
+      "bm25": {
+        "top": [
+          "cart_faq-6",
+          "orders_faq-1",
+          "orders_faq-5"
+        ],
+        "rank": 1,
+        "top_score": null,
+        "verdict": null
+      },
+      "hybrid_rrf": {
+        "top": [
+          "cart_faq-6",
+          "orders_faq-1",
+          "orders_faq-8"
+        ],
+        "rank": 1,
+        "top_score": 0.74,
+        "verdict": "strong"
+      },
+      "hybrid": {
+        "top": [
+          "cart_faq-6",
+          "orders_faq-8",
+          "orders_faq-6"
+        ],
+        "rank": 1,
+        "top_score": 0.74,
+        "verdict": "strong"
+      }
+    },
+    {
+      "q": "Unsubscribe link",
+      "expected": "account_faq-4",
+      "type": "keyword",
+      "dense": {
+        "top": [
+          "account_faq-4",
+          "account_faq-3",
+          "account_faq-2"
+        ],
+        "rank": 1,
+        "top_score": 0.487,
+        "verdict": "weak"
+      },
+      "bm25": {
+        "top": [
+          "account_faq-4",
+          "account_faq-1",
+          "shipping_faq-5"
+        ],
+        "rank": 1,
+        "top_score": null,
+        "verdict": null
+      },
+      "hybrid_rrf": {
+        "top": [
+          "account_faq-4",
+          "account_faq-1",
+          "account_faq-2"
+        ],
+        "rank": 1,
+        "top_score": 0.487,
+        "verdict": "weak"
+      },
+      "hybrid": {
+        "top": [
+          "account_faq-4",
+          "account_faq-3",
+          "account_faq-2"
+        ],
+        "rank": 1,
+        "top_score": 0.487,
+        "verdict": "weak"
+      }
+    },
+    {
+      "q": "do you have a physical store in Chicago?",
+      "expected": null,
+      "type": "no_answer",
+      "dense": {
+        "top": [
+          "shipping_faq-8",
+          "account_faq-6",
+          "shipping_faq-4"
+        ],
+        "rank": null,
+        "top_score": 0.342,
+        "verdict": "none"
+      },
+      "bm25": {
+        "top": [
+          "returns_policy-6",
+          "account_faq-5"
+        ],
+        "rank": null,
+        "top_score": null,
+        "verdict": null
+      },
+      "hybrid_rrf": {
+        "top": [
+          "account_faq-5",
+          "shipping_faq-8",
+          "returns_policy-6"
+        ],
+        "rank": null,
+        "top_score": 0.215,
+        "verdict": "none"
+      },
+      "hybrid": {
+        "top": [
+          "shipping_faq-8",
+          "account_faq-6",
+          "shipping_faq-4"
+        ],
+        "rank": null,
+        "top_score": 0.342,
+        "verdict": "none"
+      }
+    },
+    {
+      "q": "can I pay with bitcoin?",
+      "expected": null,
+      "type": "no_answer",
+      "dense": {
+        "top": [
+          "payments_faq-3",
+          "payments_faq-2",
+          "orders_faq-6"
+        ],
+        "rank": null,
+        "top_score": 0.563,
+        "verdict": "weak"
+      },
+      "bm25": {
+        "top": [
+          "payments_faq-2",
+          "payments_faq-3",
+          "cart_faq-4"
+        ],
+        "rank": null,
+        "top_score": null,
+        "verdict": null
+      },
+      "hybrid_rrf": {
+        "top": [
+          "payments_faq-3",
+          "payments_faq-2",
+          "orders_faq-6"
+        ],
+        "rank": null,
+        "top_score": 0.563,
+        "verdict": "weak"
+      },
+      "hybrid": {
+        "top": [
+          "payments_faq-3",
+          "payments_faq-2",
+          "orders_faq-6"
+        ],
+        "rank": null,
+        "top_score": 0.563,
+        "verdict": "weak"
+      }
+    },
+    {
+      "q": "do you price match competitors?",
+      "expected": null,
+      "type": "no_answer",
+      "dense": {
+        "top": [
+          "payments_faq-8",
+          "products_faq-1",
+          "shipping_faq-4"
+        ],
+        "rank": null,
+        "top_score": 0.45,
+        "verdict": "weak"
+      },
+      "bm25": {
+        "top": [
+          "cart_faq-4",
+          "payments_faq-4",
+          "orders_faq-7"
+        ],
+        "rank": null,
+        "top_score": null,
+        "verdict": null
+      },
+      "hybrid_rrf": {
+        "top": [
+          "payments_faq-8",
+          "cart_faq-4",
+          "products_faq-1"
+        ],
+        "rank": null,
+        "top_score": 0.45,
+        "verdict": "weak"
+      },
+      "hybrid": {
+        "top": [
+          "payments_faq-8",
+          "cart_faq-4",
+          "products_faq-1"
+        ],
+        "rank": null,
+        "top_score": 0.45,
+        "verdict": "weak"
+      }
+    },
+    {
+      "q": "what is your customer service phone number?",
+      "expected": null,
+      "type": "no_answer",
+      "dense": {
+        "top": [
+          "orders_faq-1",
+          "shipping_faq-1",
+          "products_faq-1"
+        ],
+        "rank": null,
+        "top_score": 0.341,
+        "verdict": "none"
+      },
+      "bm25": {
+        "top": [
+          "returns_policy-6",
+          "account_faq-5",
+          "orders_faq-3"
+        ],
+        "rank": null,
+        "top_score": null,
+        "verdict": null
+      },
+      "hybrid_rrf": {
+        "top": [
+          "orders_faq-3",
+          "orders_faq-1",
+          "returns_policy-6"
+        ],
+        "rank": null,
+        "top_score": 0.285,
+        "verdict": "none"
+      },
+      "hybrid": {
+        "top": [
+          "orders_faq-1",
+          "orders_faq-3",
+          "account_faq-5"
+        ],
+        "rank": null,
+        "top_score": 0.341,
+        "verdict": "none"
+      }
+    },
+    {
+      "q": "do you offer student discounts?",
+      "expected": null,
+      "type": "no_answer",
+      "dense": {
+        "top": [
+          "account_faq-6",
+          "payments_faq-8",
+          "shipping_faq-4"
+        ],
+        "rank": null,
+        "top_score": 0.479,
+        "verdict": "weak"
+      },
+      "bm25": {
+        "top": [
+          "orders_faq-7"
+        ],
+        "rank": null,
+        "top_score": null,
+        "verdict": null
+      },
+      "hybrid_rrf": {
+        "top": [
+          "orders_faq-7",
+          "account_faq-6",
+          "payments_faq-8"
+        ],
+        "rank": null,
+        "top_score": 0.393,
+        "verdict": "none"
+      },
+      "hybrid": {
+        "top": [
+          "account_faq-6",
+          "orders_faq-7",
+          "payments_faq-8"
+        ],
+        "rank": null,
+        "top_score": 0.479,
+        "verdict": "weak"
+      }
+    },
+    {
+      "q": "are your products vegan?",
+      "expected": null,
+      "type": "no_answer",
+      "dense": {
+        "top": [
+          "products_faq-1",
+          "products_faq-4",
+          "shipping_faq-4"
+        ],
+        "rank": null,
+        "top_score": 0.516,
+        "verdict": "weak"
+      },
+      "bm25": {
+        "top": [
+          "products_faq-4",
+          "products_faq-1",
+          "products_faq-3"
+        ],
+        "rank": null,
+        "top_score": null,
+        "verdict": null
+      },
+      "hybrid_rrf": {
+        "top": [
+          "products_faq-1",
+          "products_faq-4",
+          "products_faq-3"
+        ],
+        "rank": null,
+        "top_score": 0.516,
+        "verdict": "weak"
+      },
+      "hybrid": {
+        "top": [
+          "products_faq-1",
+          "products_faq-4",
+          "shipping_faq-4"
+        ],
+        "rank": null,
+        "top_score": 0.516,
+        "verdict": "weak"
+      }
+    },
+    {
+      "q": "can I pick up my order in a store?",
+      "expected": null,
+      "type": "no_answer",
+      "dense": {
+        "top": [
+          "orders_faq-2",
+          "orders_faq-4",
+          "orders_faq-8"
+        ],
+        "rank": null,
+        "top_score": 0.532,
+        "verdict": "weak"
+      },
+      "bm25": {
+        "top": [
+          "returns_policy-6",
+          "account_faq-5",
+          "orders_faq-1"
+        ],
+        "rank": null,
+        "top_score": null,
+        "verdict": null
+      },
+      "hybrid_rrf": {
+        "top": [
+          "orders_faq-2",
+          "returns_policy-6",
+          "orders_faq-1"
+        ],
+        "rank": null,
+        "top_score": 0.532,
+        "verdict": "weak"
+      },
+      "hybrid": {
+        "top": [
+          "orders_faq-2",
+          "orders_faq-4",
+          "orders_faq-8"
+        ],
+        "rank": null,
+        "top_score": 0.532,
+        "verdict": "weak"
+      }
+    },
+    {
+      "q": "do you sell refurbished laptops?",
+      "expected": null,
+      "type": "no_answer",
+      "dense": {
+        "top": [
+          "products_faq-1",
+          "payments_faq-8",
+          "shipping_faq-4"
+        ],
+        "rank": null,
+        "top_score": 0.405,
+        "verdict": "weak"
+      },
+      "bm25": {
+        "top": [
+          "cart_faq-2",
+          "orders_faq-5"
+        ],
+        "rank": null,
+        "top_score": null,
+        "verdict": null
+      },
+      "hybrid_rrf": {
+        "top": [
+          "products_faq-1",
+          "cart_faq-2",
+          "payments_faq-8"
+        ],
+        "rank": null,
+        "top_score": 0.405,
+        "verdict": "weak"
+      },
+      "hybrid": {
+        "top": [
+          "products_faq-1",
+          "payments_faq-8",
+          "shipping_faq-4"
+        ],
+        "rank": null,
+        "top_score": 0.405,
+        "verdict": "weak"
+      }
+    }
+  ]
+}

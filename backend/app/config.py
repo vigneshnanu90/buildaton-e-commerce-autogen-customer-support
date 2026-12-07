@@ -2,9 +2,15 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
+from dotenv import load_dotenv
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
+
+# Load backend/.env into the process environment too, so libraries that read os.environ themselves
+# (CrewAI: CREWAI_TRACING_ENABLED, CREWAI_DISABLE_TELEMETRY; the OpenAI SDK) see it. Variables that
+# are already set (shell, Playwright, tests) win over the file.
+load_dotenv(BACKEND_DIR / ".env", override=False)
 
 
 class Settings(BaseSettings):
@@ -19,18 +25,27 @@ class Settings(BaseSettings):
     default_customer_name: str = "Alex"
     default_customer_email: str = "alex@example.com"
 
-    # Chat engine: "agents" = AutoGen multi-agent team (needs OPENAI_API_KEY),
+    # Chat engine: "agents" = CrewAI multi-agent crew (needs OPENAI_API_KEY),
     # "rules" = offline keyword router, "auto" = agents when a key is set, else rules.
     chat_engine: Literal["auto", "agents", "rules"] = "auto"
     openai_api_key: str = ""
     openai_model: str = "gpt-4.1-mini"
     openai_base_url: str = ""  # optional: Azure/OpenAI-compatible gateway
+    openai_temperature: float | None = None  # None = the model's default
     chat_history_turns: int = 10  # user+assistant pairs kept per conversation
+    agent_max_turns: int = 6      # agent turns per message (each handoff starts one); stops handoff loops
+    agent_max_iter: int = 6       # tool-call iterations per agent turn
 
     # FAQ RAG: "openai" embeddings (text-embedding-3-small) or an offline "hash" embedder;
     # "auto" = openai when OPENAI_API_KEY is set.
     rag_embeddings: Literal["auto", "openai", "hash"] = "auto"
     openai_embedding_model: str = "text-embedding-3-small"
+    # "hybrid" = cosine similarity + RAG_BM25_WEIGHT * normalised BM25 score; "dense" = vectors only;
+    # "hybrid_rrf" = Reciprocal Rank Fusion of both (kept for comparison; it scored worse, see eval/RESULTS.md)
+    rag_retrieval: Literal["hybrid", "dense", "hybrid_rrf"] = "hybrid"
+    rag_top_k: int = 3              # FAQs the Support Agent gets per search
+    rag_bm25_weight: float = 0.07   # middle of the 0.04-0.10 range that scored best in eval/run_eval.py
+    rag_rrf_k: int = 60             # RRF constant (hybrid_rrf only)
 
     gmail_user: str = ""
     gmail_app_password: str = ""
