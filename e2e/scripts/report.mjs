@@ -12,13 +12,18 @@ const root = path.resolve(here, "..", "..");
 const results = JSON.parse(readFileSync(path.join(here, "..", "results", "results.json"), "utf8"));
 
 const REQUIREMENTS = {
-  "REQ-UI": "UI (assignment: Streamlit; built with Next.js): answers, orders, cart, FAQs, escalation",
+  "REQ-UI": "UI (Next.js): answers, orders, cart, FAQs, escalation",
   "REQ-API": "FastAPI: POST / PUT / GET / DELETE routes, validation and error codes",
   "REQ-MANAGE": "Managing Agent routes each message to the Order Agent or the Support Agent",
   "REQ-CART": "Order Agent · Cart queries (append): add appends a row to cart.xlsx, remove deletes it",
   "REQ-ORDERS": "Order Agent · Order queries (xlsx): answers from orders.xlsx; cancel / delete change it",
   "REQ-FAQ": "Support Agent · FAQ documents: answers from the FAQ knowledge base (RAG), learns new answers",
   "REQ-GMAIL": "Support Agent · Gmail escalation: hand-off to a human support ticket",
+  "REQ-ATTACH": "Chat attachments: PNG/JPG/PDF ≤ 5 MB, type and size checks, emailed with the escalation",
+  "REQ-USERS": "10 test profiles: orders, cart, tickets and chat scoped per user, isolated within a request",
+  "REQ-SAFETY": "Safety gate (valid & safe?): prompt injection, abuse and personal data refused and logged",
+  "REQ-DEDUPE": "Duplicate escalations: a second ticket for the same issue within 24 hours is refused",
+  "REQ-CATALOG": "200-product catalog with brands and stock; substitutes from other brands when out of stock",
 };
 const PROJECTS = {
   api: { title: "FastAPI (API automation)", note: "Playwright `request` against the real FastAPI on an isolated copy of the xlsx data. No LLM." },
@@ -144,7 +149,6 @@ L.push("- **Isolation:** Playwright starts its own FastAPI (port 8100, data in `
 L.push("- **Ground truth:** after each action the tests read `orders.xlsx`, `cart.xlsx` and `escalations.xlsx` straight from disk, so \"append\" and \"delete\" are checked in the Excel files themselves, not only through the API.");
 L.push("- **Agent checks** don't depend on exact wording: they assert the route between agents, the tool used, the cards returned, the data changed, and key facts in the reply (an order ID, a tracking number, \"5-7 business days\").");
 L.push("- **Retries:** LLM output can vary between runs, so agent and UI cases get one retry. A case that passes only on the retry is shown as ⚠️ above, not hidden.");
-L.push("- **Scope:** the assignment names Streamlit for the UI; this project's UI is Next.js, so the UI suite targets it.", "");
 L.push("## Run it yourself", "");
 L.push("```bash", "# prerequisites: backend/.venv with requirements installed, backend/.env with OPENAI_API_KEY, frontend/node_modules", "cd e2e", "npm install", "npx playwright install chromium   # or set PW_CHANNEL=chrome to use an installed Chrome", "npx playwright test               # all suites: api, agents, ui", "npm run report                    # rewrites ../TEST_REPORT.md from the results", "```", "");
 L.push("The full HTML report (traces and screenshots of failures) is written to `e2e/playwright-report/` (`npx playwright show-report`).", "");

@@ -3,6 +3,7 @@
 import { Minus, Plus, ShoppingBag, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { Card, SectionTitle, Skeleton } from "@/components/ui";
+import { CatalogBrowser } from "@/components/products";
 import { useCart } from "@/components/providers";
 import { api } from "@/lib/api";
 import { CATALOG } from "@/lib/mock-data";
@@ -65,6 +66,8 @@ export default function CartPage() {
               ))}
             </div>
           </div>
+
+          <CatalogBrowser />
         </div>
 
         <Card className="h-fit p-5 lg:sticky lg:top-24">

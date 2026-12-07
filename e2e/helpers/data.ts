@@ -3,7 +3,8 @@ import path from "node:path";
 import ExcelJS from "exceljs";
 import { BACKEND, DATA_DIR, PYTHON } from "./env";
 
-/** Restore the sample data (16 orders, 2 cart items, 50 FAQs, no learned answers, no tickets). */
+/** Restore the sample data (200 products; Alex: 16 orders, 2 cart items; 9 more test profiles; 50 FAQs;
+ * no learned answers, tickets, uploads or safety-log rows). */
 export function resetData(): void {
   execFileSync(PYTHON, ["scripts/seed_data.py", "--reset"], {
     cwd: BACKEND,
@@ -15,7 +16,7 @@ export function resetData(): void {
 export type SheetRow = Record<string, unknown>;
 
 /** Read one sheet of a workbook in the e2e data folder straight from disk, as header -> value rows. */
-export async function readSheet(book: "orders.xlsx" | "cart.xlsx" | "escalations.xlsx", sheet: string): Promise<SheetRow[]> {
+export async function readSheet(book: "orders.xlsx" | "cart.xlsx" | "escalations.xlsx" | "safety_log.xlsx", sheet: string): Promise<SheetRow[]> {
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.readFile(path.join(DATA_DIR, book));
   const ws = wb.getWorksheet(sheet);
@@ -35,4 +36,9 @@ export async function readSheet(book: "orders.xlsx" | "cart.xlsx" | "escalations
 /** Text of the learned-answers FAQ document (empty if nothing was learned yet). */
 export function learnedFaqPath(): string {
   return path.join(DATA_DIR, "faqs", "learned_faq.md");
+}
+
+/** The cart sheet rows of one test profile (default Alex, u01): every profile has its own cart rows. */
+export async function cartRows(user = "u01"): Promise<SheetRow[]> {
+  return (await readSheet("cart.xlsx", "cart")).filter((r) => (r.user_id ?? "u01") === user);
 }

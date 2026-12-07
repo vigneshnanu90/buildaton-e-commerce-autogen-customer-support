@@ -6,11 +6,10 @@ import { ChevronRight, CircleHelp, Headset, Package, RotateCcw, ShoppingCart, Tr
 import { ChatPanel } from "@/components/chat/chat-panel";
 import { HeroVisual } from "@/components/three/hero-visual";
 import { RoutingTrace } from "@/components/routing-trace";
-import { useChat } from "@/components/providers";
+import { useChat, useUser } from "@/components/providers";
 import { Card, Skeleton, StatusPill } from "@/components/ui";
 import { OrderTimeline } from "@/components/order-timeline";
 import { api } from "@/lib/api";
-import { CUSTOMER } from "@/lib/mock-data";
 import { money } from "@/lib/format";
 import type { Faq, Order } from "@/lib/types";
 
@@ -30,21 +29,22 @@ const QUICK_SUPPORT = [
 
 export default function AssistantHome() {
   const { send, pending } = useChat();
+  const { user } = useUser();
   const [order, setOrder] = useState<Order | null>(null);
   const [faqs, setFaqs] = useState<Faq[] | null>(null);
 
   useEffect(() => {
     // Failures (backend down) are reported by the offline banner in the app shell.
-    api.listOrders(CUSTOMER.email).then((os) => setOrder(os.find((o) => o.status !== "delivered") ?? os[0] ?? null)).catch(() => {});
+    api.listOrders(user.email).then((os) => setOrder(os.find((o) => o.status !== "delivered") ?? os[0] ?? null)).catch(() => {});
     api.searchFaqs().then((f) => setFaqs(f.slice(0, 4))).catch(() => setFaqs([]));
-  }, []);
+  }, [user.email]);
 
   return (
     <div className="space-y-6">
       {/* Hero */}
       <section className="grid items-center gap-4 lg:grid-cols-[1fr_380px]">
         <div>
-          <p className="mb-2 text-xs font-semibold uppercase tracking-[0.14em] text-violet">Hi {CUSTOMER.name} 👋</p>
+          <p className="mb-2 text-xs font-semibold uppercase tracking-[0.14em] text-violet">Hi {user.name.split(" ")[0]} 👋</p>
           <h1 className="text-3xl font-semibold leading-tight tracking-tight sm:text-5xl">
             Your AI support assistant<br className="hidden sm:block" /> for a smoother shopping experience.
           </h1>

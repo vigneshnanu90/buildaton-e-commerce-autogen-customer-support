@@ -6,13 +6,15 @@ LLM call fails. It calls the same services as the agents' tools, on the same xls
 
 import re
 
-from app.config import get_settings
-from app.errors import NotFoundError
+from app.errors import NotFoundError, OutOfStockError
 from app.schemas.chat import (
-    CartAttachment, ChatRequest, ChatResponse, EscalationFormAttachment, FaqAttachment, OrderAttachment,
+    CartAttachment, ChatRequest, ChatResponse, EscalationFormAttachment, EscalationTicketAttachment, FaqAttachment,
+    OrderAttachment, ProductsAttachment,
 )
+from app.schemas.cart import Product
 from app.schemas.orders import STATUS_LABEL
-from app.services import cart_service, catalog_service, faq_service, orders_service
+from app.services import cart_service, catalog_service, escalation_service, faq_service, orders_service
+from app.users import current_user
 from app.utils import day_only, money, short_id
 
 ESCALATE = re.compile(r"(human|agent|person|escalat|complain|speak|talk to|contact support|email support)")
@@ -23,6 +25,14 @@ GREETING = re.compile(r"^(hi|hello|hey)\b")
 
 
 def _escalate(base: dict, order_id: str | None) -> ChatResponse:
+    existing = escalation_service.find_duplicate(current_user().email, order_id, None) if order_id else None
+    if existing:  # one ticket per issue per 24 hours
+        return ChatResponse(
+            **base, agent="support", tool="gmail_escalation", intent="escalate_duplicate",
+            reply=f"You already have ticket {existing.ticket_id} open for order {order_id}. The support team will "
+                  f"reply by email {existing.expected_response}, so there's no need to send another one.",
+            attachments=[EscalationTicketAttachment(ticket=existing, duplicate=True)],
+        )
     return ChatResponse(
         **base, agent="support", tool="gmail_escalation", intent="escalate",
         reply="I can pass this to our support team. They'll get the full chat by email and reply within 24 hours. "
@@ -44,7 +54,16 @@ def _cart(base: dict, m: str) -> ChatResponse:
     if "add" in m:
         product = catalog_service.find_product_in_text(m)
         if product:
-            cart = cart_service.add_item(product.product_id, 1)
+            try:
+                cart = cart_service.add_item(product.product_id, 1)
+            except OutOfStockError as e:  # offer in-stock products of the same type from other brands
+                subs = [Product.model_validate(p) for p in e.extra["substitutes"]]
+                names = ", ".join(f"{p.name} ({money(p.price)})" for p in subs)
+                return ChatResponse(**base, agent="order", tool="cart", intent="out_of_stock",
+                                    reply=f"Sorry, {product.name} is out of stock." + (
+                                        f" Similar items from other brands in stock: {names}." if subs else ""),
+                                    attachments=[ProductsAttachment(products=subs, out_of_stock=product)] if subs else [],
+                                    suggestions=[f"Add {subs[0].name} to my cart"] if subs else ["Show my cart"])
             return ChatResponse(**base, agent="order", tool="cart", intent="cart_add",
                                 reply=f"Added {product.name} to your cart. Your subtotal is now {money(cart.subtotal, cart.currency)}.",
                                 attachments=[CartAttachment(cart=cart)],
@@ -59,7 +78,7 @@ def _cart(base: dict, m: str) -> ChatResponse:
 
 
 def _order(base: dict, order_id: str | None) -> ChatResponse:
-    email = get_settings().default_customer_email
+    email = current_user().email
     try:
         order = orders_service.get_order(order_id) if order_id else orders_service.find_active_order(email)
     except NotFoundError:
@@ -101,7 +120,7 @@ def route(req: ChatRequest) -> ChatResponse:
                             attachments=[FaqAttachment(faqs=hits)],
                             suggestions=["That didn't help, talk to a human", "Where is my order?"])
 
-    name = get_settings().default_customer_name                # Managing Agent fallback
+    name = current_user().name.split()[0]                       # Managing Agent fallback
     return ChatResponse(**base, agent="managing", tool="router", intent="smalltalk",
                         reply=f"Hi {name}! I can track orders, manage your cart, answer questions from our help docs, "
                               "or hand you to a person. What do you need?",

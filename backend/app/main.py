@@ -1,7 +1,7 @@
 """NovaShop Support API.
 
-    UI ──► FastAPI ──► Managing Agent ──┬─► Order Agent   (cart: append · orders: .xlsx)
-                                        └─► Support Agent (FAQ docs · Gmail escalation)
+    UI ──► FastAPI ──► safety gate ──► Managing Agent ──┬─► Order Agent   (cart · orders .xlsx · catalog)
+          (X-User-Id = test profile)                    └─► Support Agent (FAQ RAG · Gmail escalation)
 
 Run:  uvicorn app.main:app --reload --port 8000   (docs at /docs)
 """
@@ -16,9 +16,12 @@ from fastapi.responses import JSONResponse
 
 from app import seed
 from app.config import get_settings
-from app.errors import ConflictError, NotFoundError, StoreUnavailableError
-from app.routers import cart, chat, escalations, faqs, orders
+from app.errors import (
+    ConflictError, DetailedConflictError, InvalidUploadError, NotFoundError, StoreUnavailableError,
+)
+from app.routers import attachments, cart, chat, escalations, faqs, orders, safety, users
 from app.services import faq_service
+from app.users import UserContextMiddleware
 
 log = logging.getLogger("uvicorn.error")
 
@@ -48,6 +51,7 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+app.add_middleware(UserContextMiddleware)  # X-User-Id -> current user (added first = runs inside CORS)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=get_settings().cors_origin_list,
@@ -62,11 +66,23 @@ def _error(status: int):
     return handler
 
 
+async def _detailed_conflict(_: Request, exc: DetailedConflictError) -> JSONResponse:
+    # e.g. {"detail": "... out of stock ...", "substitutes": [...]} or {"detail": "...", "ticket": {...}}
+    return JSONResponse(status_code=409, content={"detail": str(exc), **exc.extra})
+
+
+async def _bad_upload(_: Request, exc: InvalidUploadError) -> JSONResponse:
+    return JSONResponse(status_code=exc.status, content={"detail": str(exc)})
+
+
+app.add_exception_handler(DetailedConflictError, _detailed_conflict)
+app.add_exception_handler(InvalidUploadError, _bad_upload)
 app.add_exception_handler(NotFoundError, _error(404))
 app.add_exception_handler(ConflictError, _error(409))
 app.add_exception_handler(StoreUnavailableError, _error(503))
 
-for r in (chat.router, orders.router, cart.router, faqs.router, escalations.router):
+for r in (chat.router, orders.router, cart.router, faqs.router, escalations.router, attachments.router,
+          users.router, safety.router):
     app.include_router(r)
 
 

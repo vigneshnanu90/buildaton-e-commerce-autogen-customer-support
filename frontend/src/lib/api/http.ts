@@ -1,11 +1,15 @@
-import type { Cart, ChatRequest, ChatResponse, EscalationRequest, EscalationTicket, Faq, KnowledgeStats, Order } from "../types";
+import type {
+  Cart, ChatRequest, ChatResponse, EscalationRequest, EscalationTicket, Faq, KnowledgeStats, Order, Product, Profile, UploadedFile,
+} from "../types";
+import { getUserId } from "../session";
 import { ENDPOINTS } from "./endpoints";
 import type { SupportApi } from "./index";
 
 const BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
 
 export class ApiError extends Error {
-  constructor(public status: number, message: string) {
+  /** `body` is the full JSON error, e.g. {detail, ticket} for a duplicate escalation or {detail, substitutes}. */
+  constructor(public status: number, message: string, public body: Record<string, unknown> = {}) {
     super(message);
   }
 }
@@ -22,9 +26,10 @@ function setOnline(next: boolean) {
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let res: Response;
   try {
+    const form = init?.body instanceof FormData; // the browser sets the multipart boundary itself
     res = await fetch(`${BASE}${path}`, {
       ...init,
-      headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
+      headers: { ...(form ? {} : { "Content-Type": "application/json" }), "X-User-Id": getUserId(), ...(init?.headers ?? {}) },
     });
   } catch {
     // Network failure (backend not running, wrong URL, CORS): no HTTP status to report.
@@ -33,12 +38,13 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   }
   setOnline(true);
   if (!res.ok) {
-    let detail = res.statusText;
+    let detail: unknown = res.statusText;
+    let body: Record<string, unknown> = {};
     try {
-      const body = await res.json();
+      body = await res.json();
       detail = body.detail ?? detail; // FastAPI puts errors in `detail`
     } catch {}
-    throw new ApiError(res.status, String(detail));
+    throw new ApiError(res.status, typeof detail === "string" ? detail : "Please check the form and try again.", body);
   }
   return res.json() as Promise<T>;
 }
@@ -59,4 +65,18 @@ export const httpApi: SupportApi = {
   faqStats: () => request<KnowledgeStats>(ENDPOINTS.faqStats),
   escalate: (req: EscalationRequest) =>
     request<EscalationTicket>(ENDPOINTS.escalations, { method: "POST", body: json(req) }),
+  listUsers: () => request<Profile[]>(ENDPOINTS.users),
+  searchProducts: ({ q = "", category = "", inStock } = {}) => {
+    const params = new URLSearchParams({ q });
+    if (category) params.set("category", category);
+    if (inStock !== undefined) params.set("in_stock", String(inStock));
+    return request<Product[]>(`${ENDPOINTS.catalog}?${params}`);
+  },
+  substitutes: (product_id) => request<Product[]>(ENDPOINTS.substitutes(product_id)),
+  uploadAttachment: (file, conversation_id) => {
+    const body = new FormData();
+    body.append("file", file);
+    if (conversation_id) body.append("conversation_id", conversation_id);
+    return request<UploadedFile>(ENDPOINTS.attachments, { method: "POST", body });
+  },
 };

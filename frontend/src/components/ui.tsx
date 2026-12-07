@@ -30,6 +30,7 @@ export function StatusPill({ status }: { status: OrderStatus }) {
 const AGENT_LABEL: Record<AgentName, string> = { managing: "Managing Agent", order: "Order Agent", support: "Support Agent" };
 const TOOL_LABEL: Record<AgentTool, string> = {
   router: "routing", cart: "cart", orders_xlsx: "order records", faq_docs: "FAQ knowledge base", gmail_escalation: "Gmail escalation",
+  safety_gate: "safety gate",
 };
 const AGENT_STYLE: Record<AgentName, string> = {
   managing: "border-violet/40 text-[#c9bcff]",

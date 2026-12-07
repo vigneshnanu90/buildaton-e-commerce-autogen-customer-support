@@ -2,6 +2,9 @@
 
 Each order row holds the product (name, description), status, ETA, shipping address, payment
 (method, status) and tracking (carrier, number). The timeline is in `order_events`.
+
+Every query and command only sees the current user's orders (customer_email = the profile's email,
+see app/users.py): another customer's order ID is "not found", exactly like an unknown one.
 """
 
 import re
@@ -12,9 +15,10 @@ from app.errors import ConflictError, NotFoundError
 from app.schemas.orders import (
     SHIPPED_STATUSES, STATUS_LABEL, STATUS_RANK, Order, OrderCreate, OrderEvent, OrderUpdate,
 )
-from app.services.catalog_service import get_product
+from app.services.catalog_service import ensure_available, get_product
 from app.storage.stores import orders_store
 from app.storage.xlsx_store import Row, Transaction
+from app.users import current_user
 from app.utils import digits, now_iso
 
 _ORDER_FIELDS = set(Order.model_fields) - {"timeline"}
@@ -33,10 +37,14 @@ def _build(row: Row, events: list[Row]) -> Order:
     return Order(**{k: v for k, v in row.items() if k in _ORDER_FIELDS}, timeline=_timeline(events))
 
 
+def _mine(row: Row) -> bool:
+    return str(row.get("customer_email") or "").strip().lower() == current_user().email
+
+
 def _load(tx: Transaction, order_id: str) -> Order:
     order_id = order_id.strip().upper()
     row = tx.table("orders").first(order_id=order_id)
-    if not row:
+    if not row or not _mine(row):
         raise NotFoundError(f"Order {order_id} not found")
     return _build(row, tx.table("order_events").find(order_id=order_id))
 
@@ -77,11 +85,12 @@ def _apply_status(tx: Transaction, order: Order, status: str) -> None:
 # ---- queries -------------------------------------------------------------------------------
 
 def list_orders(email: str | None = None) -> list[Order]:
+    """The current user's orders, newest first. An `email` other than theirs gives an empty list."""
+    if email and email.strip().lower() != current_user().email:
+        return []
     with orders_store().transaction() as tx:
-        rows = tx.table("orders").all()
+        rows = [r for r in tx.table("orders").all() if _mine(r)]
         events = tx.table("order_events").all()
-    if email:
-        rows = [r for r in rows if str(r.get("customer_email", "")).lower() == email.strip().lower()]
     orders = [_build(r, [e for e in events if e["order_id"] == r["order_id"]]) for r in rows]
     return sorted(orders, key=lambda o: o.ordered_at, reverse=True)
 
@@ -131,6 +140,7 @@ def find_active_order(email: str | None = None) -> Order | None:
 
 def create_order(data: OrderCreate) -> Order:
     product = get_product(data.product_id)  # raises NotFoundError
+    ensure_available(product)                # raises OutOfStockError with substitutes
     settings = get_settings()
     with orders_store().transaction() as tx:
         orders = tx.table("orders")
@@ -140,11 +150,11 @@ def create_order(data: OrderCreate) -> Order:
         now, eta = now_iso(), now_iso(timedelta(days=5))
         orders.append({
             "order_id": order_id,
-            "customer_email": (data.customer_email or settings.default_customer_email).lower(),
+            "customer_email": current_user().email,  # always the signed-in profile
             "product_id": product.product_id, "product_name": product.name, "product_image": product.image,
             "product_description": product.description, "quantity": data.quantity, "unit_price": product.price, "total": round(product.price * data.quantity, 2),
             "currency": settings.currency, "ordered_at": now, "status": "placed", "eta": eta,
-            "shipping_address": data.shipping_address, "payment_method": data.payment_method,
+            "shipping_address": data.shipping_address or current_user().address, "payment_method": data.payment_method,
             "payment_status": "pending" if "cash" in data.payment_method.lower() else "paid",
             "updated_at": now,
         })

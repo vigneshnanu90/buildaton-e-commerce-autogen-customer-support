@@ -22,8 +22,18 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
     currency: str = "USD"
 
-    default_customer_name: str = "Alex"
-    default_customer_email: str = "alex@example.com"
+    # Test profiles live in app/users.py; requests without an X-User-Id header act for this one.
+    default_user_id: str = "u01"
+
+    # Chat attachments (proof such as a photo of a damaged item): PNG, JPG or PDF up to this size.
+    upload_max_mb: float = 5.0
+    upload_max_files: int = 3          # per chat message and per escalation email
+    # A second escalation for the same issue (same order, or same subject without an order) is refused
+    # within this many hours of the first one.
+    escalation_dedupe_hours: int = 24
+    # Safety gate before the agents: prompt injection, abuse and personal data (card numbers, SSNs,
+    # passwords) are refused and written to safety_log.xlsx.
+    safety_gate: bool = True
 
     # Chat engine: "agents" = CrewAI multi-agent crew (needs OPENAI_API_KEY),
     # "rules" = offline keyword router, "auto" = agents when a key is set, else rules.
@@ -71,6 +81,14 @@ class Settings(BaseSettings):
     @property
     def escalations_path(self) -> Path:
         return self.resolved_data_dir / "escalations.xlsx"
+
+    @property
+    def safety_log_path(self) -> Path:
+        return self.resolved_data_dir / "safety_log.xlsx"
+
+    @property
+    def uploads_dir(self) -> Path:
+        return self.resolved_data_dir / "uploads"
 
     @property
     def faqs_dir(self) -> Path:

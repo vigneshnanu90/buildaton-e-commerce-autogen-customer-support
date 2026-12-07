@@ -2,13 +2,14 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
-from app.schemas.cart import Cart
-from app.schemas.escalations import EscalationTicket
+from app.schemas.cart import Cart, Product
+from app.schemas.escalations import Attachment, EscalationTicket
 from app.schemas.faqs import Faq
 from app.schemas.orders import Order
 
 AgentName = Literal["managing", "order", "support"]
-AgentTool = Literal["cart", "orders_xlsx", "faq_docs", "gmail_escalation", "router"]
+AgentTool = Literal["cart", "orders_xlsx", "faq_docs", "gmail_escalation", "router", "safety_gate"]
+SafetyCategory = Literal["invalid", "prompt_injection", "abuse", "pii"]
 
 
 class OrderAttachment(BaseModel):
@@ -44,11 +45,19 @@ class EscalationFormAttachment(BaseModel):
 class EscalationTicketAttachment(BaseModel):
     type: Literal["escalation_ticket"] = "escalation_ticket"
     ticket: EscalationTicket
+    duplicate: bool = False  # an open ticket for the same issue (< 24 h old): no new one was created
+
+
+class ProductsAttachment(BaseModel):
+    """Catalog products, e.g. in-stock substitutes from other brands for an out-of-stock product."""
+    type: Literal["products"] = "products"
+    products: list[Product]
+    out_of_stock: Product | None = None  # the product these replace, when they are substitutes
 
 
 ChatAttachment = Annotated[
     OrderAttachment | CartAttachment | FaqAttachment | EscalationFormAttachment | EscalationTicketAttachment
-    | KnowledgeSavedAttachment,
+    | KnowledgeSavedAttachment | ProductsAttachment,
     Field(discriminator="type"),
 ]
 
@@ -56,6 +65,8 @@ ChatAttachment = Annotated[
 class ChatRequest(BaseModel):
     conversation_id: str = Field(min_length=1)
     message: str = Field(min_length=1, max_length=4000)
+    # files uploaded first with POST /api/attachments (PNG/JPG/PDF, max 5 MB each)
+    attachment_ids: list[str] = Field(default_factory=list, max_length=3)
 
 
 class ChatResponse(BaseModel):
@@ -68,3 +79,5 @@ class ChatResponse(BaseModel):
     suggestions: list[str] = []
     engine: Literal["agents", "rules"] = "rules"  # who produced this reply
     route: list[str] = []  # agents that took part, in order, e.g. ["managing_agent", "order_agent"]
+    safety: SafetyCategory | None = None  # set when the safety gate refused the message (no agent saw it)
+    files: list[Attachment] = []  # the customer's attachments that came with this message

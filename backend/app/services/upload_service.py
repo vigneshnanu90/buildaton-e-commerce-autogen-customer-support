@@ -1,0 +1,136 @@
+"""Files the customer attaches in chat as proof (e.g. a photo of a damaged item).
+
+Rules: PNG, JPG or PDF only, at most UPLOAD_MAX_MB (5 MB). The type is checked from the file's first
+bytes (its signature), not only from the name or the browser's content type, so a renamed .exe is
+refused. The bytes are saved in data/uploads/ under a random name; the `attachments` sheet of
+escalations.xlsx records who uploaded what and in which conversation. Escalation emails for that
+conversation carry the files (escalation_service).
+"""
+
+from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
+
+from app.config import get_settings
+from app.errors import InvalidUploadError, NotFoundError
+from app.storage.stores import escalations_store
+from app.users import current_user
+from app.utils import now_iso, short_id
+
+# content type -> (accepted extensions, file signature check)
+ALLOWED: dict[str, tuple[tuple[str, ...], Callable[[bytes], bool]]] = {
+    "image/png": ((".png",), lambda b: b.startswith(b"\x89PNG\r\n\x1a\n")),
+    "image/jpeg": ((".jpg", ".jpeg"), lambda b: b.startswith(b"\xff\xd8\xff")),
+    "application/pdf": ((".pdf",), lambda b: b.startswith(b"%PDF-")),
+}
+
+
+@dataclass
+class StoredFile:
+    attachment_id: str
+    filename: str
+    content_type: str
+    size: int
+    conversation_id: str | None
+    created_at: str
+    path: Path
+    ticket_id: str | None = None
+
+    def public(self) -> dict:
+        return {"attachment_id": self.attachment_id, "filename": self.filename, "content_type": self.content_type,
+                "size": self.size, "conversation_id": self.conversation_id, "created_at": self.created_at}
+
+
+def max_bytes() -> int:
+    return int(get_settings().upload_max_mb * 1024 * 1024)
+
+
+def _safe_name(filename: str) -> str:
+    name = Path(filename.replace("\\", "/")).name.strip() or "file"
+    return "".join(c for c in name if c.isprintable() and c not in '<>:"/\\|?*')[:120] or "file"
+
+
+def detect_type(filename: str, data: bytes) -> str:
+    """The content type of an allowed file, or InvalidUploadError (415). Name and bytes must agree."""
+    ext = Path(filename).suffix.lower()
+    for content_type, (exts, signature) in ALLOWED.items():
+        if ext in exts:
+            if not signature(data[:16]):
+                raise InvalidUploadError(f"{filename} is not a real {ext[1:].upper()} file.", 415)
+            return content_type
+    raise InvalidUploadError(f"{filename}: only PNG, JPG or PDF files can be attached.", 415)
+
+
+def save_upload(filename: str, data: bytes, conversation_id: str | None = None) -> StoredFile:
+    filename = _safe_name(filename)
+    if not data:
+        raise InvalidUploadError(f"{filename} is empty.", 400)
+    limit = max_bytes()
+    if len(data) > limit:
+        raise InvalidUploadError(
+            f"{filename} is {len(data) / 1048576:.1f} MB; the limit is {get_settings().upload_max_mb:g} MB.", 413)
+    content_type = detect_type(filename, data)
+    attachment_id = short_id("att_", 12)
+    stored_as = attachment_id + Path(filename).suffix.lower()
+    folder = get_settings().uploads_dir
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / stored_as).write_bytes(data)
+    row = {"attachment_id": attachment_id, "user_id": current_user().user_id, "conversation_id": conversation_id,
+           "filename": filename, "content_type": content_type, "size": len(data), "stored_as": stored_as,
+           "created_at": now_iso(), "ticket_id": None}
+    with escalations_store().transaction() as tx:
+        tx.table("attachments").append(row)
+    return _to_file(row)
+
+
+def _to_file(row: dict) -> StoredFile:
+    return StoredFile(attachment_id=row["attachment_id"], filename=row["filename"], content_type=row["content_type"],
+                      size=int(row["size"]), conversation_id=row.get("conversation_id"), created_at=row["created_at"],
+                      path=get_settings().uploads_dir / row["stored_as"], ticket_id=row.get("ticket_id"))
+
+
+def _mine(tx) -> list[dict]:
+    uid = current_user().user_id
+    return [r for r in tx.table("attachments").all() if r.get("user_id") == uid]
+
+
+def get_upload(attachment_id: str) -> StoredFile:
+    """One of the current user's files (another user's file is "not found")."""
+    with escalations_store().transaction() as tx:
+        row = next((r for r in _mine(tx) if r["attachment_id"] == attachment_id.strip()), None)
+    if not row or not (get_settings().uploads_dir / row["stored_as"]).exists():
+        raise NotFoundError(f"Attachment {attachment_id} not found")
+    return _to_file(row)
+
+
+def link_to_conversation(attachment_ids: list[str], conversation_id: str) -> list[StoredFile]:
+    """Check the files belong to the user and record the conversation they were sent in."""
+    files = [get_upload(a) for a in dict.fromkeys(attachment_ids)]
+    with escalations_store().transaction() as tx:
+        for f in files:
+            if f.conversation_id != conversation_id:
+                tx.table("attachments").update({"attachment_id": f.attachment_id}, {"conversation_id": conversation_id})
+                f.conversation_id = conversation_id
+    return files
+
+
+def for_escalation(attachment_ids: list[str], conversation_id: str | None) -> list[StoredFile]:
+    """The files an escalation email carries: the ones named, plus every file sent in the conversation
+    that no earlier ticket took. At most UPLOAD_MAX_FILES, oldest first."""
+    named = [get_upload(a) for a in dict.fromkeys(attachment_ids)]
+    found = {f.attachment_id: f for f in named}
+    if conversation_id:
+        with escalations_store().transaction() as tx:
+            for r in _mine(tx):
+                if r.get("conversation_id") == conversation_id and not r.get("ticket_id"):
+                    found.setdefault(r["attachment_id"], _to_file(r))
+    files = sorted((f for f in found.values() if f.path.exists()), key=lambda f: f.created_at)
+    return files[: get_settings().upload_max_files]
+
+
+def mark_sent(files: list[StoredFile], ticket_id: str) -> None:
+    if not files:
+        return
+    with escalations_store().transaction() as tx:
+        for f in files:
+            tx.table("attachments").update({"attachment_id": f.attachment_id}, {"ticket_id": ticket_id})

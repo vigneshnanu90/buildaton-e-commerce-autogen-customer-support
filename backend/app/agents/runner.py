@@ -1,7 +1,8 @@
 """Runs the CrewAI flow for one chat message and turns the run into a ChatResponse for the UI.
 
 - Each request builds a fresh SupportFlow (and agents), so the Managing Agent always speaks first.
-- The conversation so far (last N turns, kept in memory per conversation_id) goes into the task.
+- The conversation so far (last N turns, kept in memory per user and conversation_id) goes into the task.
+  The key includes the user, so two test profiles reusing a conversation_id never share history.
 - Tool results from the run log become UI attachments (order / cart / FAQ / escalation cards); the agent
   that wrote the final text and the last tool used fill `agent` and `tool`, which drive the
   "Behind the reply" trace.
@@ -19,16 +20,18 @@ from crewai.llms.base_llm import BaseLLM
 from pydantic import ValidationError
 
 from app.agents.crew import AGENT_LABEL, MANAGING, RunLog, SupportFlow
-from app.agents.tools import TOOL_SOURCE
+from app.agents.tools import CONVERSATION, TOOL_SOURCE
 from app.config import get_settings
 from app.schemas.cart import Cart
+from app.schemas.cart import Product
 from app.schemas.chat import (
     CartAttachment, ChatRequest, ChatResponse, EscalationFormAttachment, EscalationTicketAttachment,
-    FaqAttachment, KnowledgeSavedAttachment, OrderAttachment,
+    FaqAttachment, KnowledgeSavedAttachment, OrderAttachment, ProductsAttachment,
 )
 from app.schemas.escalations import EscalationTicket
 from app.schemas.faqs import Faq
 from app.schemas.orders import Order
+from app.users import current_user
 from app.utils import short_id
 
 log = logging.getLogger(__name__)
@@ -94,9 +97,21 @@ def _attachment(tool: str, content: str):
         data = json.loads(content)
     except json.JSONDecodeError:
         return []
-    if isinstance(data, dict) and data.get("error"):
-        return []
     try:
+        if isinstance(data, dict) and data.get("error"):
+            # errors that still carry something to show: substitutes for an out-of-stock product,
+            # or the open ticket that a duplicate escalation was refused for
+            if data.get("substitutes"):
+                return [ProductsAttachment(products=[Product.model_validate(p) for p in data["substitutes"]],
+                                           out_of_stock=Product.model_validate(data["product"]) if data.get("product") else None)]
+            if data.get("ticket"):
+                return [EscalationTicketAttachment(ticket=EscalationTicket.model_validate(data["ticket"]), duplicate=True)]
+            return []
+        if tool == "find_substitutes" and data.get("substitutes") is not None:
+            return [ProductsAttachment(products=[Product.model_validate(p) for p in data["substitutes"]],
+                                       out_of_stock=Product.model_validate(data["product"]) if not data.get("in_stock") else None)]
+        if tool == "list_products" and isinstance(data, list) and data:
+            return [ProductsAttachment(products=[Product.model_validate(p) for p in data[:6]])]
         if tool in ("get_order", "place_order", "update_shipping_address", "cancel_order"):
             return [OrderAttachment(order=Order.model_validate(data))]
         if tool in ("list_my_orders", "find_orders"):
@@ -109,6 +124,9 @@ def _attachment(tool: str, content: str):
         if tool == "record_answer" and data.get("faq"):
             return [KnowledgeSavedAttachment(faq=Faq.model_validate(data["faq"]), created=data["created"])]
         if tool == "show_escalation_form":
+            if data.get("existing_ticket"):
+                return [EscalationTicketAttachment(ticket=EscalationTicket.model_validate(data["existing_ticket"]),
+                                                   duplicate=True)]
             return [EscalationFormAttachment(order_id=data.get("order_id"))]
         if tool == "escalate_to_human":
             return [EscalationTicketAttachment(ticket=EscalationTicket.model_validate(data))]
@@ -187,12 +205,19 @@ def _to_response(log: RunLog) -> ChatResponse:
     )
 
 
-async def run_chat(req: ChatRequest, llm: BaseLLM | None = None) -> ChatResponse:
-    history = await conversations.get(req.conversation_id)
+async def run_chat(req: ChatRequest, llm: BaseLLM | None = None, note: str = "") -> ChatResponse:
+    """`note` is appended to the customer's message for the agents (e.g. which files were attached)."""
+    key = f"{current_user().user_id}:{req.conversation_id}"
+    history = await conversations.get(key)
+    message = req.message + note
 
-    flow = SupportFlow(llm or get_llm())
-    await flow.kickoff_async(inputs={"message": req.message, "history": history})
+    token = CONVERSATION.set(req.conversation_id)
+    try:
+        flow = SupportFlow(llm or get_llm())  # its tools capture the user and conversation set here
+        await flow.kickoff_async(inputs={"message": message, "history": history})
+    finally:
+        CONVERSATION.reset(token)
     response = _to_response(flow.log)
 
-    await conversations.append(req.conversation_id, ("user", req.message), ("assistant", response.reply))
+    await conversations.append(key, ("user", message), ("assistant", response.reply))
     return response

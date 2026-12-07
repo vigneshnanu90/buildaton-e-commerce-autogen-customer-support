@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { ChevronRight, DatabaseZap, FileText } from "lucide-react";
+import { ChevronRight, DatabaseZap, FileText, PackageX } from "lucide-react";
 import type { ChatAttachment } from "@/lib/types";
 import { money } from "@/lib/format";
+import { ProductCard } from "../products";
 import { LearnedChip, MatchChip, PaymentPill, StatusPill } from "../ui";
 import { OrderTimeline } from "../order-timeline";
 import { EscalationForm, TicketConfirmation } from "../escalation-form";
@@ -107,6 +108,19 @@ export function Attachment({ a }: { a: ChatAttachment }) {
     case "escalation_form":
       return <EscalationForm compact orderId={a.order_id} conversationId={conversationId} />;
     case "escalation_ticket":
-      return <TicketConfirmation compact ticket={a.ticket} />;
+      return <TicketConfirmation compact ticket={a.ticket} duplicate={a.duplicate} />;
+    case "products":
+      return (
+        <div className="rounded-xl border border-line bg-white/[0.03] p-3" data-testid="products-card">
+          {a.out_of_stock && (
+            <p className="mb-2 flex items-center gap-1.5 text-xs text-amber">
+              <PackageX className="size-3.5" /> {a.out_of_stock.name} ({a.out_of_stock.brand}) is out of stock · in stock from other brands:
+            </p>
+          )}
+          <ul className="space-y-2">
+            {a.products.map((p) => <li key={p.product_id}><ProductCard product={p} compact /></li>)}
+          </ul>
+        </div>
+      );
   }
 }

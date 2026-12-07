@@ -24,8 +24,10 @@ Note: `three` is pinned to `0.182.x`. `@react-three/fiber` 9.x creates a `THREE.
 ```
 frontend/
   src/app/          routes: / · /orders · /cart · /faqs · /support (+ layout, globals.css)
-  src/components/   app shell, chat panel + attachments, order timeline, escalation form, 3D hero, UI kit
-  src/lib/          types.ts (API shapes), format.ts, mock-data.ts, api/ (client: mock or FastAPI)
+  src/components/   app shell (profile menu), chat panel + cards, uploads, products (catalog, substitutes),
+                    order timeline, escalation form, 3D hero, UI kit
+  src/lib/          types.ts (API shapes), format.ts, mock-data.ts, session.ts (chosen profile), uploads.ts
+                    (file checks), api/ (client: mock or FastAPI)
   public/           static assets
 ```
 
@@ -35,17 +37,27 @@ frontend/
 |------------|--------------|
 | `/`        | Assistant: chat, quick actions, live "Behind the reply" agent routing and RAG step, current order, FAQs, 3D hero |
 | `/orders`  | Order list, lookup by ID, product description, payment (method + status), tracking (carrier + number), ship-to address, timeline, actions that hand off to the chat |
-| `/cart`    | Cart with quantity/remove, add suggestions (synced with chat "add X to my cart") |
+| `/cart`    | Cart with quantity/remove, add suggestions (synced with chat "add X to my cart"), and a catalog browser: search the 200 products by words and category, stock pills ("In stock", "Only N left", "Out of stock"), and "Alternatives" for sold-out products (in-stock substitutes from other brands, each with "Add to cart") |
 | `/faqs`    | Vector search + category filter over the FAQ knowledge base, match %, answers learned from chat, index stats, "Ask Nova" fallback |
-| `/support` | Escalation form (→ Gmail via Support Agent) with a "Related order" list of your orders. After Send, the form becomes a "Form sent: ticket created" card with the ticket ID, subject and order, and says whether the email went out (status `sent`) or the ticket is queued |
+| `/support` | Escalation form (→ Gmail via Support Agent) with a "Related order" list of your orders and "Add a photo or PDF as proof". After Send, the form becomes a "Form sent: ticket created" card with the ticket ID, subject, order and attached files, and says whether the email went out (status `sent`) or the ticket is queued. A second ticket for the same issue within 24 hours shows "You already have an open ticket" with the first ticket's ID instead |
 
 The chat follows you on every page through the "Ask Nova" drawer, and the conversation is kept.
+
+## Test customers, attachments, safety gate
+
+- **Profile menu** (top right, "Account menu"): 10 test customers (from `GET /api/users`). Picking one stores it in `localStorage` and sends it as the `X-User-Id` header on every request; everything under the menu remounts, so the orders, cart, related-order list, greeting and chat are that customer's and the chat starts fresh. The choice survives a reload.
+- **Attachments in chat:** the paperclip next to the message box takes PNG, JPG or PDF up to 5 MB (max 3 per message). Wrong type or size is refused in the browser with a message; the backend checks again, including the file's real bytes. Files upload at once and show as chips (removable) above the box, then under your message. An escalation form shown later in the same chat lists them ("Files for the support team") and they are emailed with the ticket.
+- **Safety gate:** a message the backend refuses (prompt injection, abuse, card numbers / SSN / passwords) gets the gate's reply with a notice "Safety gate stopped this message: …. It wasn't sent to the agents or saved.", and the "Behind the reply" panel shows "Safety gate · refused (…), logged" above the Managing Agent.
+- **Out of stock in chat:** when the Order Agent can't add a sold-out product, a products card lists the substitutes from other brands, each with "Add to cart".
+- **Duplicate tickets in chat:** asking for a human again about an order that has a ticket from the last 24 hours shows that ticket ("You already have an open ticket") instead of a new form.
+
+In mock mode the profile menu works but every profile shows the mock data, uploads are simulated, and there is no safety gate.
 
 Try in chat: `Where is order NV558721?`, `What's the tracking number for my fitness watch?`, `Which of my orders have a payment problem?`, `delete order NV512985`, `add packing cubes to my cart`, `refund`, `talk to a human`.
 
 ## Orders in the UI
 
-With the backend connected, orders come from `backend/data/orders.xlsx`: 16 sample orders for the demo customer covering every order status and payment status. Mock mode has only the first three (NV558721, NV553104, NV549870), with the same values.
+With the backend connected, orders come from `backend/data/orders.xlsx`: 16 sample orders for Alex (the default profile) covering every order status and payment status, and 3 or 4 for each other test customer. Mock mode has only the first three (NV558721, NV553104, NV549870), with the same values.
 
 Each `Order` carries the product name and description, status and ETA, ship-to address, payment method and `payment_status` (`paid`, `pending` = cash on delivery, `failed`, `refunded`), and `carrier` + `tracking_number` once it ships (`null` before).
 
@@ -97,7 +109,7 @@ Start the backend (see `../backend/README.md`), then copy `.env.example` to `.en
 
 | Method | Route | Body / query | Returns | Agent |
 |---|---|---|---|---|
-| POST | `/api/chat` | `{conversation_id, message}` | `ChatResponse` (reply, agent, tool, attachments, suggestions) | Managing |
+| POST | `/api/chat` | `{conversation_id, message, attachment_ids?}` | `ChatResponse` (reply, agent, tool, attachments, suggestions, safety, files) | safety gate → Managing |
 | GET | `/api/orders` | `?email=` | `Order[]` newest first (with description, payment, tracking) | Order (.xlsx) |
 | GET | `/api/orders/{order_id}` | | `Order` | Order (.xlsx) |
 | GET | `/api/cart` | | `Cart` | Order (cart) |
@@ -105,13 +117,19 @@ Start the backend (see `../backend/README.md`), then copy `.env.example` to `.en
 | PUT / DELETE | `/api/cart/items/{item_id}` | `{quantity}` (PUT) | `Cart` | Order (cart) |
 | GET | `/api/faqs` | `?q=&category=` | `Faq[]` (with match `score` when searching) | Support (FAQ vector search) |
 | GET | `/api/faqs/stats` | | `KnowledgeStats` | Support (vector index size) |
-| POST | `/api/escalations` | `EscalationRequest` | `EscalationTicket` | Support (Gmail) |
+| POST | `/api/escalations` | `EscalationRequest` | `EscalationTicket` (409 + open `ticket` for a duplicate) | Support (Gmail) |
+| POST | `/api/attachments` | multipart `file`, `conversation_id` | `UploadedFile` | chat attachments |
+| GET | `/api/users` | | `Profile[]` | profile menu |
+| GET | `/api/catalog` | `?q=&category=&in_stock=` | `Product[]` | catalog browser |
+| GET | `/api/catalog/{id}/substitutes` | | `Product[]` | "Alternatives" |
+
+Every request carries `X-User-Id` (the chosen profile, `src/lib/session.ts`).
 
 This table lists only the routes the UI calls. The backend has more, such as order create/update/cancel/delete, clearing the cart, and adding or deleting learned FAQs; see `../backend/README.md`. Shapes are in `src/lib/types.ts` and match the Pydantic models in `backend/app/schemas/`.
 
 ## End-to-end tests (Playwright)
 
-The repo's [e2e/](../e2e/) suite tests this UI in a real browser against the real FastAPI and agents. Results: [TEST_REPORT.md](../TEST_REPORT.md) (32 UI cases, plus API and agent suites).
+The repo's [e2e/](../e2e/) suite tests this UI in a real browser against the real FastAPI and agents. Results: [TEST_REPORT.md](../TEST_REPORT.md) (38 UI cases, plus API and agent suites).
 
 What the UI suite covers:
 
@@ -123,6 +141,7 @@ What the UI suite covers:
 | `/faqs` | stats line; semantic search with match %; category tabs; no-results state with "Ask Nova instead" |
 | `/support` | form sends a ticket; required fields and email format; related-order list from the API |
 | Layout | top navigation to every page; chat drawer open/close; mobile bottom navigation at 390×844 |
+| New features | profile menu switches customer (orders, cart, survives reload); photo attached in chat goes with the escalation; wrong type / over 5 MB refused; prompt injection stopped by the safety gate; catalog search with stock and alternatives; second ticket for the same order shows the open one |
 
 How the suite runs the UI: it builds and serves a production build itself (`next build && next start -p 3100`) with `NEXT_PUBLIC_USE_MOCK=false` and `NEXT_PUBLIC_API_BASE_URL=http://localhost:8100`, so your dev server on port 3000 keeps running. Changes made here for that:
 
@@ -137,7 +156,10 @@ The tests find elements by their accessible names, so keep these stable (or upda
 - Orders: the "Find order by ID" input, "Change or cancel", "Ask Nova about this"
 - Cart: "Increase …", "Decrease …" and "Remove …" buttons named after the product, "Add to cart", "Checkout"
 - FAQs: the "Search FAQs" input, category `tab`s, question buttons with `aria-expanded`, "Ask Nova instead"
-- Support: the "Name", "Email", "Subject", "Related order" and "Message" fields, "Send to support"
+- Support: the "Name", "Email", "Subject", "Related order" and "Message" fields, "Send to support", `data-testid="duplicate-ticket"`
+- Profiles: "Account menu" button, `menuitemradio` per customer, `data-testid="current-user"`
+- Attachments: `data-testid="file-input"`, "Files to send", "Attached files", "Files for the support team"
+- Catalog: "Search products", `data-testid="product-<id>"`, "Show alternatives to …", "Add … to cart"
 
 Run only the UI suite (from the repo root):
 

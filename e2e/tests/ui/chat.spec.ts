@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { readSheet, resetData } from "../../helpers/data";
+import { cartRows, readSheet, resetData } from "../../helpers/data";
 import { tc } from "../../helpers/tc";
 import { askNova, cartLink, chatPanel } from "../../helpers/ui";
 
@@ -43,7 +43,7 @@ tc("UI-CHAT-02", "Add to cart from chat: cart card, badge and /cart page update;
   const reply = await askNova(page, "Add a bluetooth speaker to my cart");
   await expect(reply).toContainText("Bluetooth Speaker");
   await expect(cartLink(page)).toContainText("4");
-  expect((await readSheet("cart.xlsx", "cart")).at(-1)?.product_id).toBe("P-1005");
+  expect((await cartRows()).at(-1)?.product_id).toBe("P-1005");
   await cartLink(page).click();
   await expect(page.getByText("Bluetooth Speaker").first()).toBeVisible();
 });

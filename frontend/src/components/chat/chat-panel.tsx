@@ -1,10 +1,19 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { MoreHorizontal, Plus, RotateCcw, SendHorizontal, Sparkles } from "lucide-react";
+import { MoreHorizontal, RotateCcw, SendHorizontal, ShieldAlert, Sparkles } from "lucide-react";
 import { useChat } from "../providers";
 import { AgentBadge } from "../ui";
+import { AttachButton, FileChip, UploadStatus, useUploader } from "../uploads";
 import { Attachment } from "./attachments";
+import type { SafetyCategory } from "@/lib/types";
+
+const SAFETY_LABEL: Record<SafetyCategory, string> = {
+  invalid: "empty or unreadable message",
+  prompt_injection: "attempt to change the assistant's instructions",
+  abuse: "abusive or threatening language",
+  pii: "personal data (card number, SSN or password)",
+};
 
 const time = (iso: string) => new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
 
@@ -17,7 +26,8 @@ function Avatar() {
 }
 
 export function ChatPanel({ className = "" }: { className?: string }) {
-  const { messages, pending, error, send, reset } = useChat();
+  const { messages, pending, error, send, reset, conversationId } = useChat();
+  const uploader = useUploader(conversationId);
   const [text, setText] = useState("");
   const [menu, setMenu] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
@@ -28,9 +38,10 @@ export function ChatPanel({ className = "" }: { className?: string }) {
   }, [messages, pending]);
 
   const submit = (t = text) => {
-    if (!t.trim() || pending) return;
-    send(t);
+    if ((!t.trim() && !uploader.files.length) || pending || uploader.uploading) return;
+    send(t, uploader.files);
     setText("");
+    uploader.clear();
     inputRef.current?.focus();
   };
 
@@ -59,6 +70,11 @@ export function ChatPanel({ className = "" }: { className?: string }) {
           m.role === "user" ? (
             <div key={m.id} className="rise flex flex-col items-end">
               <p className="max-w-[80%] rounded-2xl rounded-br-md bg-gradient-to-br from-violet to-violet-deep px-4 py-2.5 text-sm">{m.text}</p>
+              {m.files?.length ? (
+                <div className="mt-1.5 flex max-w-[80%] flex-wrap justify-end gap-1.5" aria-label="Attached files">
+                  {m.files.map((f) => <FileChip key={f.attachment_id} file={f} />)}
+                </div>
+              ) : null}
               <span className="mt-1 text-[11px] text-muted">{time(m.at)}</span>
             </div>
           ) : (
@@ -66,6 +82,11 @@ export function ChatPanel({ className = "" }: { className?: string }) {
               <Avatar />
               <div className="min-w-0 max-w-[85%] space-y-2">
                 {m.agent && <AgentBadge agent={m.agent} tool={m.tool} />}
+                {m.safety && (
+                  <p role="status" className="flex items-center gap-1.5 text-[11px] text-amber">
+                    <ShieldAlert className="size-3.5" /> Safety gate stopped this message: {SAFETY_LABEL[m.safety]}. It wasn&apos;t sent to the agents or saved.
+                  </p>
+                )}
                 <p className="rounded-2xl rounded-tl-md bg-white/[0.07] px-4 py-2.5 text-sm leading-relaxed">{m.text}</p>
                 {m.attachments?.map((a, i) => <Attachment key={i} a={a} />)}
                 <span className="block text-[11px] text-muted">{time(m.at)}</span>
@@ -92,14 +113,20 @@ export function ChatPanel({ className = "" }: { className?: string }) {
         </div>
       ) : null}
 
+      {(uploader.files.length > 0 || uploader.uploading || uploader.error) && (
+        <div className="flex flex-wrap items-center gap-1.5 border-t border-line px-3 pt-2" aria-label="Files to send">
+          {uploader.files.map((f) => <FileChip key={f.attachment_id} file={f} onRemove={() => uploader.remove(f.attachment_id)} />)}
+          <UploadStatus uploading={uploader.uploading} error={uploader.error} />
+        </div>
+      )}
       <form onSubmit={(e) => { e.preventDefault(); submit(); }} className="flex items-end gap-2 border-t border-line p-3">
-        <button type="button" aria-label="Attach (coming soon)" title="Attachments come with the backend" className="rounded-full p-2 text-muted hover:bg-white/10"><Plus className="size-5" /></button>
+        <AttachButton onFiles={uploader.add} disabled={pending} />
         <label htmlFor="chat-input" className="sr-only">Message</label>
         <textarea id="chat-input" ref={inputRef} rows={1} value={text} onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); submit(); } }}
           placeholder="Type a message, e.g. “Where is order NV558721?”"
           className="max-h-32 min-h-10 flex-1 resize-none rounded-xl border border-line bg-white/[0.04] px-3 py-2.5 text-sm placeholder:text-muted/70 focus:border-violet/60 focus:outline-none" />
-        <button aria-label="Send" disabled={!text.trim() || pending} className="btn-primary grid size-10 place-items-center rounded-xl disabled:opacity-40">
+        <button aria-label="Send" disabled={(!text.trim() && !uploader.files.length) || pending || uploader.uploading} className="btn-primary grid size-10 place-items-center rounded-xl disabled:opacity-40">
           <SendHorizontal className="size-5" />
         </button>
       </form>

@@ -1,49 +1,20 @@
-"""Sample data written into the xlsx workbooks and Markdown FAQ documents: a 15-product catalog and
-16 orders for the demo customer, covering every order status and payment status. The first three
-orders and the cart match the UI's mock mode (frontend/src/lib/mock-data.ts)."""
+"""Sample data written into the xlsx workbooks and Markdown FAQ documents: the 200-product catalog
+(app/catalog_seed.py), 16 orders for the original demo customer Alex (u01) covering every order status
+and payment status, and a few orders and a cart for each of the other 9 test profiles (app/users.py).
+Alex's first three orders and cart match the UI's mock mode (frontend/src/lib/mock-data.ts)."""
 
 from datetime import datetime, timedelta
 
+from app.catalog_seed import CATALOG
 from app.config import Settings, get_settings
 from app.faq_seed import FAQ_DOCS
 from app.schemas.orders import STATUS_LABEL, STATUS_RANK
-from app.storage.stores import cart_store, escalations_store, orders_store
+from app.storage.stores import cart_store, escalations_store, orders_store, safety_store
+from app.users import PROFILES
 
-EMAIL = "alex@example.com"
-HOME = "221B Baker Street, London"
-
-CATALOG = [
-    {"product_id": "P-1001", "name": "Travel Backpack", "image": "🎒", "price": 79.99, "category": "Bags",
-     "description": "30 L water-resistant backpack with a padded 16-inch laptop sleeve and a luggage strap."},
-    {"product_id": "P-1002", "name": "Wireless Headphones", "image": "🎧", "price": 129.99, "category": "Electronics",
-     "description": "Over-ear Bluetooth 5.3 headphones with active noise cancelling and 35-hour battery life."},
-    {"product_id": "P-1003", "name": "Running Sneakers", "image": "👟", "price": 89.99, "category": "Footwear",
-     "description": "Lightweight running shoes with a breathable mesh upper and cushioned foam sole."},
-    {"product_id": "P-1004", "name": "Smart Fitness Watch", "image": "⌚", "price": 149.99, "category": "Electronics",
-     "description": "Fitness watch with heart-rate monitor, built-in GPS, sleep tracking and 7-day battery."},
-    {"product_id": "P-1005", "name": "Bluetooth Speaker", "image": "🔊", "price": 59.99, "category": "Electronics",
-     "description": "Portable waterproof (IPX7) speaker with 360° sound and 12-hour battery."},
-    {"product_id": "P-1006", "name": "Denim Jacket", "image": "🧥", "price": 69.99, "category": "Clothing",
-     "description": "Classic mid-wash denim jacket made from organic cotton."},
-    {"product_id": "P-1007", "name": "Polarized Sunglasses", "image": "🕶️", "price": 45.0, "category": "Accessories",
-     "description": "Polarized UV400 sunglasses with a lightweight frame and protective case."},
-    {"product_id": "P-1008", "name": "Yoga Mat", "image": "🧘", "price": 34.99, "category": "Fitness",
-     "description": "6 mm non-slip yoga mat with alignment lines and a carry strap."},
-    {"product_id": "P-1009", "name": "Ceramic Mug Set", "image": "☕", "price": 27.5, "category": "Home",
-     "description": "Set of 4 stoneware mugs, 350 ml each, microwave and dishwasher safe."},
-    {"product_id": "P-1010", "name": "Mechanical Keyboard", "image": "⌨️", "price": 99.0, "category": "Electronics",
-     "description": "Compact 75% wireless mechanical keyboard with hot-swappable switches and RGB backlight."},
-    {"product_id": "P-1021", "name": "Insulated Water Bottle", "image": "🧴", "price": 24.5, "category": "Outdoors",
-     "description": "750 ml stainless-steel bottle that keeps drinks cold for 24 h or hot for 12 h."},
-    {"product_id": "P-2210", "name": "Merino Wool Socks (3-pack)", "image": "🧦", "price": 18.0, "category": "Clothing",
-     "description": "Soft, odour-resistant merino wool hiking socks, 3 pairs."},
-    {"product_id": "P-3001", "name": "Packing Cubes Set", "image": "🧳", "price": 29.0, "category": "Bags",
-     "description": "Set of 4 zippered packing cubes in different sizes with mesh tops."},
-    {"product_id": "P-3002", "name": "USB-C Power Bank", "image": "🔋", "price": 39.99, "category": "Electronics",
-     "description": "10,000 mAh power bank with 20 W USB-C fast charging; allowed in airline carry-on bags."},
-    {"product_id": "P-3003", "name": "Rain Cover for Backpack", "image": "☔", "price": 14.99, "category": "Bags",
-     "description": "Waterproof stretch cover for 20-35 L backpacks that packs into its own pouch."},
-]
+ALEX = PROFILES[0]
+EMAIL = ALEX.email
+HOME = ALEX.address
 
 ORDERS: list[dict] = []
 ORDER_EVENTS: list[dict] = []
@@ -58,12 +29,12 @@ def _event(order_id, status, at, estimated=False):
 
 
 def _add(order_id, product_id, qty, ordered_at, status, *, eta=None, delivered_at=None, cancelled_at=None,
-         payment=("Visa •••• 4242", "paid"), tracking=(None, None), address=HOME, events=None):
+         payment=("Visa •••• 4242", "paid"), tracking=(None, None), address=HOME, events=None, email=EMAIL):
     """One order row plus its timeline. Unless `events` is given, the timeline is built from the status:
     steps already reached get times, the next ones stay open and delivery shows the ETA."""
     p = next(c for c in CATALOG if c["product_id"] == product_id)
     ORDERS.append({
-        "order_id": order_id, "customer_email": EMAIL, "product_id": product_id, "product_name": p["name"],
+        "order_id": order_id, "customer_email": email, "product_id": product_id, "product_name": p["name"],
         "product_image": p["image"], "product_description": p["description"], "quantity": qty,
         "unit_price": p["price"], "total": round(p["price"] * qty, 2), "currency": "USD", "ordered_at": ordered_at,
         "status": status, "eta": eta, "shipping_address": address, "payment_method": payment[0],
@@ -138,12 +109,65 @@ _add("NV516402", "P-2210", 3, "2026-11-15T20:05:00Z", "delivered", delivered_at=
      payment=("PayPal", "paid"), tracking=("USPS", "9400111899223300112233"))
 
 CART = [
-    {"item_id": "ci_1", "product_id": "P-1021", "name": "Insulated Water Bottle", "image": "🧴", "price": 24.5,
-     "quantity": 1, "added_at": "2026-12-05T09:00:00Z", "updated_at": "2026-12-05T09:00:00Z"},
-    {"item_id": "ci_2", "product_id": "P-2210", "name": "Merino Wool Socks (3-pack)", "image": "🧦", "price": 18.0,
-     "quantity": 2, "added_at": "2026-12-05T09:05:00Z", "updated_at": "2026-12-05T09:05:00Z"},
+    {"item_id": "ci_1", "user_id": "u01", "product_id": "P-1021", "name": "Insulated Water Bottle", "image": "🧴",
+     "price": 24.5, "quantity": 1, "added_at": "2026-12-05T09:00:00Z", "updated_at": "2026-12-05T09:00:00Z"},
+    {"item_id": "ci_2", "user_id": "u01", "product_id": "P-2210", "name": "Merino Wool Socks (3-pack)", "image": "🧦",
+     "price": 18.0, "quantity": 2, "added_at": "2026-12-05T09:05:00Z", "updated_at": "2026-12-05T09:05:00Z"},
 ]
 
+# ---- the other 9 test profiles: a few orders and a cart each ------------------------------------------
+
+_PAYMENTS = [("Visa •••• 1881", "paid"), ("PayPal", "paid"), ("Mastercard •••• 3010", "paid"),
+             ("Apple Pay", "paid"), ("Cash on delivery", "pending")]
+_CARRIERS = [("UPS", "1Z999AA1"), ("DHL", "49302"), ("FedEx", "77129"), ("USPS", "94001118")]
+# (product_id, quantity, status) per profile, newest first
+_HISTORY = {
+    "u02": [("P-4005", 1, "out_for_delivery"), ("P-1008", 1, "delivered"), ("P-4022", 1, "cancelled"), ("P-3002", 2, "delivered")],
+    "u03": [("P-1010", 1, "processing"), ("P-4013", 1, "shipped"), ("P-1005", 1, "delivered")],
+    "u04": [("P-4015", 1, "placed"), ("P-1007", 1, "delivered"), ("P-4009", 1, "delivered")],
+    "u05": [("P-1004", 1, "shipped"), ("P-4002", 2, "delivered"), ("P-1021", 3, "delivered")],
+    "u06": [("P-4025", 1, "processing"), ("P-1006", 1, "cancelled"), ("P-4014", 1, "delivered")],
+    "u07": [("P-4007", 1, "out_for_delivery"), ("P-1002", 1, "delivered"), ("P-4011", 1, "delivered"), ("P-3001", 1, "delivered")],
+    "u08": [("P-4001", 1, "placed"), ("P-1009", 2, "delivered"), ("P-4040", 1, "delivered")],
+    "u09": [("P-1003", 1, "shipped"), ("P-4026", 1, "delivered"), ("P-2210", 2, "cancelled")],
+    "u10": [("P-4010", 1, "processing"), ("P-1001", 1, "delivered"), ("P-4033", 1, "delivered")],
+}
+_CARTS = {
+    "u02": [("P-4006", 1)], "u03": [("P-3001", 1), ("P-1021", 2)], "u04": [("P-1003", 1)],
+    "u05": [("P-4030", 1)], "u06": [("P-1008", 1), ("P-4003", 1)], "u07": [],
+    "u08": [("P-1005", 1)], "u09": [("P-4012", 2)], "u10": [("P-1007", 1), ("P-2210", 1)],
+}
+
+
+def _seed_other_profiles() -> None:
+    products = {p["product_id"]: p for p in CATALOG}
+    base = datetime(2026, 12, 5, 10, 0)
+    for n, profile in enumerate(PROFILES[1:], start=1):
+        for k, (pid, qty, status) in enumerate(_HISTORY[profile.user_id]):
+            ordered = base - timedelta(days=k * 4 + n % 3, hours=n)
+            order_id = f"NV7{n:02d}{k:03d}"
+            payment = _PAYMENTS[(n + k) % len(_PAYMENTS)]
+            if status == "cancelled":
+                payment = (payment[0], "refunded" if payment[1] == "paid" else "pending")
+            carrier, prefix = _CARRIERS[(n + k) % len(_CARRIERS)]
+            tracking = (carrier, f"{prefix}{n:02d}{k:02d}{4410 + n * 7}") if status in (
+                "shipped", "out_for_delivery", "delivered") else (None, None)
+            kwargs = {"payment": payment, "tracking": tracking, "address": profile.address, "email": profile.email}
+            if status == "delivered":
+                kwargs["delivered_at"] = _iso(ordered + timedelta(days=3, hours=4))
+            elif status == "cancelled":
+                kwargs["cancelled_at"] = _iso(ordered + timedelta(hours=2))
+            else:
+                kwargs["eta"] = _iso((ordered + timedelta(days=5)).replace(hour=20, minute=0))
+            _add(order_id, pid, qty, _iso(ordered), status, **kwargs)
+        for j, (pid, qty) in enumerate(_CARTS[profile.user_id], start=1):
+            p, at = products[pid], _iso(base + timedelta(minutes=10 * j))
+            CART.append({"item_id": f"ci_{profile.user_id}_{j}", "user_id": profile.user_id, "product_id": pid,
+                         "name": p["name"], "image": p["image"], "price": p["price"], "quantity": qty,
+                         "added_at": at, "updated_at": at})
+
+
+_seed_other_profiles()
 
 
 def _write_faqs(settings: Settings, reset: bool) -> None:
@@ -161,6 +185,52 @@ def _write_faqs(settings: Settings, reset: bool) -> None:
         settings.learned_faqs_path.unlink(missing_ok=True)
 
 
+def _upgrade() -> list[str]:
+    """Bring data files from before the test profiles and the 200-product catalog up to date, keeping
+    every existing row: missing catalog products (and brand / type / stock on the original ones), the
+    sample orders of the new profiles, and their carts if that profile never had one. New columns are
+    added by the store itself."""
+    written = []
+    with orders_store().transaction() as tx:
+        catalog, orders, events = tx.table("catalog"), tx.table("orders"), tx.table("order_events")
+        have = {r["product_id"]: r for r in catalog.all()}
+        for p in CATALOG:
+            row = have.get(p["product_id"])
+            if row is None:
+                catalog.append(p)
+                tx.dirty = True
+            elif row.get("brand") is None or row.get("stock") is None:
+                catalog.update({"product_id": p["product_id"]},
+                               {k: p[k] for k in ("brand", "product_type", "stock")})
+                tx.dirty = True
+        known = {r["order_id"] for r in orders.all()}
+        new = {o["order_id"] for o in ORDERS if o["order_id"] not in known}
+        for o in ORDERS:
+            if o["order_id"] in new:
+                orders.append(o)
+        for e in ORDER_EVENTS:
+            if e["order_id"] in new:
+                events.append(e)
+        if new:
+            tx.dirty = True
+        if tx.dirty:
+            written.append(orders_store().path.name)
+    with cart_store().transaction() as tx:
+        cart, log = tx.table("cart"), tx.table("cart_log")
+        for row in cart.all():  # rows from before profiles belong to the original demo customer
+            if row.get("user_id") is None:
+                cart.update({"item_id": row["item_id"]}, {"user_id": PROFILES[0].user_id})
+                tx.dirty = True
+        seen = {r.get("user_id") for r in cart.all()} | {r.get("user_id") for r in log.all()}
+        for row in CART:
+            if row["user_id"] != PROFILES[0].user_id and row["user_id"] not in seen:
+                cart.append(row)
+                tx.dirty = True
+        if tx.dirty:
+            written.append(cart_store().path.name)
+    return written
+
+
 def ensure_data(reset: bool = False) -> list[str]:
     """Create any missing data file with sample data (or rebuild all of them with reset=True).
     Returns the names of the files written."""
@@ -170,11 +240,18 @@ def ensure_data(reset: bool = False) -> list[str]:
         (orders_store(), {"orders": ORDERS, "order_events": ORDER_EVENTS, "catalog": CATALOG}),
         (cart_store(), {"cart": CART}),
         (escalations_store(), {}),
+        (safety_store(), {}),
     ):
         if reset or not store.exists():
             store.create(seed)
             written.append(store.path.name)
+    if not reset:
+        written += _upgrade()
     missing = [f for f in FAQ_DOCS if not (settings.faqs_dir / f).exists()]
+    if reset and settings.uploads_dir.exists():  # files attached in chat belong to the tickets just cleared
+        for f in settings.uploads_dir.iterdir():
+            if f.is_file():
+                f.unlink()
     if reset or missing:
         _write_faqs(settings, reset)  # without reset, only missing documents are written
         written.append("faqs/")
