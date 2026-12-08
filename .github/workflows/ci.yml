@@ -1,8 +1,8 @@
 # Runs on every push and pull request. No OpenAI key and no Gmail: the backend tests use scripted LLMs
 # and offline embeddings, and the API e2e tests only reach /api/chat and /api/chat/stream for checks that run before the agents
 # (validation, safety gate); the two FAQ tests that check meaning-based search skip themselves without
-# OpenAI embeddings. The live-agent and UI e2e projects need OPENAI_API_KEY: run them locally
-# (npm test in e2e/) or add a manual workflow with the key as a secret.
+# OpenAI embeddings. The live-agent and UI e2e projects need OPENAI_API_KEY: they run in live-e2e.yml,
+# started by hand (Actions → "Live E2E (OpenAI)"), with the key from the repository secret.
 name: CI
 
 on:
