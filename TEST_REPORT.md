@@ -4,6 +4,8 @@ UI → FastAPI → Managing Agent → Order Agent (cart append · orders xlsx) /
 
 Run: **2026-12-07 09:54 UTC** · commit `8c6b270` + the uncommitted changes committed with this report · 1544.1 s in total
 
+> **Later run (2026-12-08, commit `12a40cf`):** after the token savings, sample-date and UI changes, the backend unit tests passed 149/149 and all 139 e2e tests passed (7 tests were updated for the new UI and the instant order-status answer, then re-run). In CI, which has no OpenAI key, the API e2e project passes with 2 meaning-based FAQ search tests skipped. The detailed tables below are from the 2026-12-07 run; regenerate them with `npm test` and `npm run report` in `e2e/`.
+
 ## Summary
 
 | Total | ✅ Passed | ⚠️ Passed on retry | ❌ Failed | ⏭️ Skipped | Pass rate |
@@ -235,7 +237,7 @@ How the suite and the app got to this result.
 | 3 | all | 113 passed, 2 failed | UI-CHAT-10 and UI-ORD-04 used selectors that matched two elements (Playwright strict mode). Selectors narrowed; no app change. |
 | 4 | all | 114 passed, 1 passed on retry | AGT-CART-03 again failed on the first attempt: reproduced and diagnosed as DEF-02, fixed, regression case AGT-CART-07 added. |
 | 5 | all | 116 passed (no retries) | Final run of the AutoGen version after the DEF-01 and DEF-02 fixes. |
-| 6 | all | 116 passed (no retries) | Agents moved from AutoGen 0.7.5 to CrewAI 1.15.50 (same prompts, tools and API; AutoGen version backed up in backup/autogen). While porting, a live check found the Managing Agent handing 'hi!' to the Support Agent because of CrewAI's goal line; the goal was reworded before this run. |
+| 6 | all | 116 passed (no retries) | Agents moved from AutoGen 0.7.5 to CrewAI 1.15.50 (same prompts, tools and API; AutoGen version kept on the backup/autogen-implementation branch). While porting, a live check found the Managing Agent handing 'hi!' to the Support Agent because of CrewAI's goal line; the goal was reworded before this run. |
 | 7 | all | 115 passed, 1 passed on retry | After the evaluation-report fixes (hybrid BM25 + vector retrieval, one shared vector store, settings from env/.env). AGT-MGR-01 failed once: 'Hi there!' was handed to the Support Agent (0 of 24 in a live re-check). The Managing Agent prompt now says greetings are never handed off. |
 | 8 | all | 116 passed (no retries) | Final run, including the fixes from the RAGAS faithfulness eval (exact keyword matches kept as related FAQs; unanswerable questions escalated instead of saved). This report; RAG metrics in backend/eval/RESULTS.md. |
 
