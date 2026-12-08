@@ -17,4 +17,7 @@ async def upload(file: UploadFile = File(...), conversation_id: str | None = For
 @router.get("/{attachment_id}", summary="Download one of your attachments")
 def download(attachment_id: str):
     f = upload_service.get_upload(attachment_id)
-    return FileResponse(f.path, media_type=f.content_type, filename=f.filename)
+    # nosniff: the browser must use the checked content type, never guess one from the bytes;
+    # filename= makes it a download (Content-Disposition: attachment), so a PDF never opens inline here
+    return FileResponse(f.path, media_type=f.content_type, filename=f.filename,
+                        headers={"X-Content-Type-Options": "nosniff"})

@@ -99,7 +99,7 @@ function UserScope({ user, children }: { user: Profile; children: React.ReactNod
         ...(attached.length ? { attachment_ids: attached.map((f) => f.attachment_id) } : {}) });
       if (attached.length) setFiles((prev) => [...prev, ...attached]);
       push({ role: "assistant", text: res.reply, agent: res.agent, tool: res.tool, attachments: res.attachments,
-        suggestions: res.suggestions, safety: res.safety });
+        suggestions: res.suggestions, safety: res.safety, usage: res.usage });
       if (res.tool === "cart") refresh();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Something went wrong. Please try again.");

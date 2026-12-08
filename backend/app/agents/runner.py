@@ -26,8 +26,9 @@ from app.schemas.cart import Cart
 from app.schemas.cart import Product
 from app.schemas.chat import (
     CartAttachment, ChatRequest, ChatResponse, EscalationFormAttachment, EscalationTicketAttachment,
-    FaqAttachment, KnowledgeSavedAttachment, OrderAttachment, ProductsAttachment,
+    FaqAttachment, KnowledgeSavedAttachment, OrderAttachment, ProductsAttachment, TokenUsage,
 )
+from app.agents.suggestions import order_suggestions
 from app.schemas.escalations import EscalationTicket
 from app.schemas.faqs import Faq
 from app.schemas.orders import Order
@@ -48,7 +49,7 @@ SUGGESTIONS = {
 @lru_cache
 def get_llm() -> BaseLLM:
     s = get_settings()
-    kwargs = {"model": s.openai_model, "api_key": s.openai_api_key}
+    kwargs = {"model": s.openai_model, "api_key": s.openai_api_key, "timeout": s.openai_timeout_s}
     if s.openai_temperature is not None:
         kwargs["temperature"] = s.openai_temperature
     if s.openai_base_url:
@@ -147,6 +148,14 @@ def _mentioned(order: Order, reply: str) -> bool:
     return bool(words) and sum(w in text for w in words) >= min(2, len(words))
 
 
+def _suggestions(source: str | None, attachments: list) -> list[str]:
+    """Chips under the reply. For a reply about one order they follow its status (see order_suggestions)."""
+    orders = [a.order for a in attachments if a.type == "order"]
+    if source == "orders_xlsx" and len(orders) == 1:
+        return order_suggestions(orders[0])
+    return SUGGESTIONS.get(None if source == "router" else source, SUGGESTIONS[None])
+
+
 def _to_response(log: RunLog) -> ChatResponse:
     route: list[str] = []
     last_tool: str | None = None
@@ -199,9 +208,10 @@ def _to_response(log: RunLog) -> ChatResponse:
         tool=source,
         intent=last_tool or ("smalltalk" if speaker == MANAGING else None),
         attachments=list(attachments.values()),
-        suggestions=SUGGESTIONS.get(None if source == "router" else source, SUGGESTIONS[None]),
+        suggestions=_suggestions(source, list(attachments.values())),
         engine="agents",
         route=route,
+        usage=TokenUsage(**log.usage) if log.usage else None,
     )
 
 
@@ -214,7 +224,9 @@ async def run_chat(req: ChatRequest, llm: BaseLLM | None = None, note: str = "")
     token = CONVERSATION.set(req.conversation_id)
     try:
         flow = SupportFlow(llm or get_llm())  # its tools capture the user and conversation set here
-        await flow.kickoff_async(inputs={"message": message, "history": history})
+        # bounded: a hung LLM call raises TimeoutError, which chat_service turns into the rules fallback
+        await asyncio.wait_for(flow.kickoff_async(inputs={"message": message, "history": history}),
+                               get_settings().chat_timeout_s)
     finally:
         CONVERSATION.reset(token)
     response = _to_response(flow.log)

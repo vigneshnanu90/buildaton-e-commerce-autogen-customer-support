@@ -1,6 +1,6 @@
 "use client";
 
-import { DatabaseZap, ShieldAlert, ShieldCheck } from "lucide-react";
+import { Coins, DatabaseZap, ShieldAlert, ShieldCheck } from "lucide-react";
 import { useChat } from "./providers";
 import type { AgentTool } from "@/lib/types";
 
@@ -18,6 +18,7 @@ export function RoutingTrace() {
   const blocked = pending ? null : last?.safety;
   const agent = pending || blocked ? null : last?.agent;
   const tool = pending ? null : last?.tool;
+  const usage = pending ? null : last?.usage;
 
   // What happened in the FAQ knowledge base for this reply: retrieved from RAG, or a new answer saved to it.
   const atts = pending ? [] : last?.attachments ?? [];
@@ -56,6 +57,12 @@ export function RoutingTrace() {
         {rag && (
           <p className="rise flex items-center gap-1.5 rounded-lg border border-mint/40 bg-mint/[0.06] px-2.5 py-1.5 text-xs text-mint">
             <DatabaseZap className="size-3.5 shrink-0" /> {rag}
+          </p>
+        )}
+        {usage && usage.total_tokens > 0 && (
+          <p className="flex items-center gap-1.5 px-1 text-[11px] text-muted" data-testid="token-usage">
+            <Coins className="size-3.5 shrink-0" />
+            {usage.total_tokens.toLocaleString()} tokens · {usage.llm_calls} LLM call{usage.llm_calls === 1 ? "" : "s"}
           </p>
         )}
       </div>

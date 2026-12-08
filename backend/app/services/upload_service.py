@@ -8,6 +8,7 @@ conversation carry the files (escalation_service).
 """
 
 from collections.abc import Callable
+from datetime import timedelta
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -15,7 +16,7 @@ from app.config import get_settings
 from app.errors import InvalidUploadError, NotFoundError
 from app.storage.stores import escalations_store
 from app.users import current_user
-from app.utils import now_iso, short_id
+from app.utils import now_iso, parse_iso, short_id
 
 # content type -> (accepted extensions, file signature check)
 ALLOWED: dict[str, tuple[tuple[str, ...], Callable[[bytes], bool]]] = {
@@ -134,3 +135,25 @@ def mark_sent(files: list[StoredFile], ticket_id: str) -> None:
     with escalations_store().transaction() as tx:
         for f in files:
             tx.table("attachments").update({"attachment_id": f.attachment_id}, {"ticket_id": ticket_id})
+
+
+def purge_unsent(older_than_hours: int | None = None) -> int:
+    """Delete files that were never sent to support (no ticket) and are older than UPLOAD_RETENTION_HOURS.
+    Runs at startup; returns how many were removed. Files attached to a ticket are kept."""
+    hours = get_settings().upload_retention_hours if older_than_hours is None else older_than_hours
+    if hours <= 0 or not escalations_store().exists():
+        return 0
+    cutoff = parse_iso(now_iso(timedelta(hours=-hours)))
+    folder = get_settings().uploads_dir
+    removed = 0
+    with escalations_store().transaction() as tx:
+        table = tx.table("attachments")
+        for r in table.all():
+            created = parse_iso(r.get("created_at"))
+            if r.get("ticket_id") or not created or created >= cutoff:
+                continue
+            if r.get("stored_as"):
+                (folder / r["stored_as"]).unlink(missing_ok=True)
+            table.delete({"attachment_id": r["attachment_id"]})
+            removed += 1
+    return removed

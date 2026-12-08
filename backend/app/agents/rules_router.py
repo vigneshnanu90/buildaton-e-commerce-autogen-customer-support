@@ -6,6 +6,7 @@ LLM call fails. It calls the same services as the agents' tools, on the same xls
 
 import re
 
+from app.agents.suggestions import order_suggestions
 from app.errors import NotFoundError, OutOfStockError
 from app.schemas.chat import (
     CartAttachment, ChatRequest, ChatResponse, EscalationFormAttachment, EscalationTicketAttachment, FaqAttachment,
@@ -15,7 +16,7 @@ from app.schemas.cart import Product
 from app.schemas.orders import STATUS_LABEL
 from app.services import cart_service, catalog_service, escalation_service, faq_service, orders_service
 from app.users import current_user
-from app.utils import day_only, money, short_id
+from app.utils import day_only, is_overdue, money, short_id
 
 ESCALATE = re.compile(r"(human|agent|person|escalat|complain|speak|talk to|contact support|email support)")
 CART = re.compile(r"(cart|basket|add .* to|checkout)")
@@ -94,12 +95,41 @@ def _order(base: dict, order_id: str | None) -> ChatResponse:
         when = f"It was delivered on {day_only(delivered)}."
     elif order.status == "cancelled":
         when = "It was cancelled."
+    elif is_overdue(order.status, order.eta):
+        when = (f"It's {STATUS_LABEL[order.status].lower()}. It was expected {day_only(order.eta)} and is running "
+                "late; I don't have a new date yet.")
     else:
         when = f"It's {STATUS_LABEL[order.status].lower()} and expected {day_only(order.eta)}."
     return ChatResponse(**base, agent="order", tool="orders_xlsx", intent="order_status",
                         reply=f"Your order #{order.order_id} ({order.product_name}). {when}",
                         attachments=[OrderAttachment(order=order)],
-                        suggestions=["Change my address", "Return this item", "Talk to a human"])
+                        suggestions=order_suggestions(order))
+
+
+# Words a plain "where is order NV558721?" question is made of. Anything else (return, cancel, change,
+# tracking number, a complaint...) goes to the agents, which can act on it.
+_STATUS_WORDS = {
+    "where", "wheres", "is", "my", "the", "order", "status", "of", "track", "what", "whats", "check",
+    "show", "me", "please", "pls", "can", "you", "for", "on", "way", "its", "it", "hi", "hello", "hey", "a",
+    "update", "tell", "about", "with", "how", "and", "number", "id", "s",
+}
+
+
+def quick_order_status(req: ChatRequest) -> ChatResponse | None:
+    """A plain status question about one order ID, answered straight from orders.xlsx: the same facts
+    the Order Agent would look up, without spending OpenAI calls on it. None if it is anything more."""
+    ids = set(ORDER_ID.findall(req.message.upper()))
+    if len(ids) != 1:
+        return None
+    words = re.findall(r"[a-z]+", ORDER_ID.sub(" ", req.message.upper()).lower().replace("'", ""))
+    if not words or any(w not in _STATUS_WORDS for w in words) or "tracking" in words:
+        return None
+    try:
+        orders_service.get_order(next(iter(ids)))
+    except NotFoundError:
+        return None  # let the agent explain and help find the right order
+    response = _order({"message_id": short_id("msg_"), "engine": "rules"}, next(iter(ids)))
+    return response.model_copy(update={"intent": "order_status_fast", "route": ["managing_agent", "order_agent"]})
 
 
 def route(req: ChatRequest) -> ChatResponse:

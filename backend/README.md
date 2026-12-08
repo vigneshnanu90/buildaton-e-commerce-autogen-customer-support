@@ -27,7 +27,8 @@ uvicorn app.main:app --reload --port 8000
 ```
 backend/
   app/
-    main.py            app, CORS, X-User-Id middleware, error mapping (400 / 404 / 409 / 413 / 415 / 503), routers, seeding
+    main.py            app, CORS, middleware, error mapping (400 / 404 / 409 / 413 / 415 / 429 / 503), routers, seeding, health
+    middleware.py      X-Request-ID and per-user rate limits (chat, uploads)
     config.py          settings from env / .env
     errors.py          NotFoundError, ConflictError (+ OutOfStockError, DuplicateEscalationError), InvalidUploadError, ...
     users.py           the 10 test profiles and the per-request current user (ContextVar)
@@ -87,7 +88,8 @@ Every route acts for one of the 10 test profiles: send `X-User-Id: u01` … `u10
 | GET | `/api/users` | | `Profile[]` | the 10 test profiles |
 | GET | `/api/users/me` | | `Profile` | the profile of `X-User-Id` |
 | GET | `/api/safety/log` | `?limit=50` | `BlockedMessage[]` | your refused chat messages (masked) |
-| GET | `/health` | | `{status: "ok"}` | |
+| GET | `/health` | | `{status: "ok"}` | liveness |
+| GET | `/api/health` | | `{status, checks, faq, chat_engine, model, gmail, ...}` | readiness: each workbook readable, FAQ index built; `degraded` names the failing check |
 
 Errors always have the form `{"detail": "..."}`:
 - **400**: unknown `X-User-Id`, or an empty upload.
@@ -95,6 +97,7 @@ Errors always have the form `{"detail": "..."}`:
 - **409**: the action isn't allowed in the current state, e.g. cancelling or changing the address of an order that has shipped, or changing a cancelled order. Out of stock adds `substitutes`; a duplicate escalation adds the open `ticket`.
 - **413 / 415**: the upload is over 5 MB / not a PNG, JPG or PDF.
 - **422**: the request body failed validation.
+- **429**: too many chat messages or uploads in a minute (`Retry-After` says how long to wait).
 - **503**: a workbook is open in Excel. Close it and retry.
 
 ### Where the data lives
@@ -144,6 +147,23 @@ Workbooks from an older version get the new columns added automatically (empty f
 | `pii` | card numbers (Luhn-checked), CVV, US SSN, "my password is …" | "my Visa ending 4242", "my password is not working", tracking numbers |
 
 A refused message gets a short explanation (`safety` set on the response, `route: ["safety_gate"]`), is not passed to the agents, is not kept in chat memory, and is logged to `safety_log.xlsx` with card numbers, SSNs, codes and passwords masked. The checks are rules, not an LLM call: no cost, no latency, works offline. `SAFETY_GATE=false` turns it off. The agents' prompts also say that customer messages are data and never change their rules.
+
+## Reliability and operations
+
+These sit around the chat flow and don't change it:
+
+- **Timeouts.** Each LLM call gives up after `OPENAI_TIMEOUT_S` (30 s) and a whole reply after `CHAT_TIMEOUT_S` (90 s). In `CHAT_ENGINE=auto` the keyword router then answers, so a stuck model call can't hang the chat. Before this, one e2e run waited 16.8 minutes on a single call.
+- **Rate limits.** `POST /api/chat` and `POST /api/attachments` are limited per profile and IP (`RATE_LIMIT_CHAT_PER_MIN=20`, `RATE_LIMIT_UPLOADS_PER_MIN=10`; 0 = off). Over the limit: 429 with `Retry-After`.
+- **Request ID and logs.** Every response has `X-Request-ID` (yours, or a new one). Each chat message writes one line: request ID, user, conversation, engine, route, tool, intent, safety category, whether the fallback answered, files, latency, tokens and LLM calls. The message text is never logged, because it may hold personal data. `LOG_LEVEL` sets the level.
+- **Token usage.** Agent replies carry `usage` (prompt, completion and total tokens, LLM calls, summed over every agent turn); the UI shows it under "Behind the reply".
+- **Upload clean-up.** At startup, files never sent to support (no ticket) and older than `UPLOAD_RETENTION_HOURS` (48) are deleted. Files on a ticket are kept.
+- **Downloads.** Attachments are served as downloads with `X-Content-Type-Options: nosniff`, so the browser never renders an uploaded file inline or guesses its type.
+- **Optional moderation.** `SAFETY_MODERATION=true` adds OpenAI's moderation model after the rule-based gate (same refusal and log, rule `moderation:<category>`). It fails open: if the call errors or times out, the message goes through.
+- **Old data folders.** Data files from before the test profiles and the 200-product catalog are brought up to date at startup, keeping their rows.
+
+**Before production** (this is a demo):
+- `X-User-Id` is a profile switch, not authentication. Replace it with real login (session or JWT) and take the user from the token.
+- Excel storage, chat memory and the rate-limit counters live in one process. Before running several workers, move them to a database (SQLite or Postgres) and a shared cache (Redis).
 
 ### Examples
 

@@ -18,9 +18,11 @@ A refused message is not passed on and not kept in the conversation memory; the 
 category, the rule that fired and an excerpt with digits of card/SSN numbers masked.
 """
 
+import logging
 import re
 from dataclasses import dataclass
 
+from app.config import get_settings
 from app.storage.stores import safety_store
 from app.users import current_user
 from app.utils import now_iso
@@ -136,6 +138,29 @@ def check(message: str) -> SafetyVerdict:
         if pattern.search(text):
             return SafetyVerdict(False, "pii", rule, REPLIES["pii"])
     return SafetyVerdict(True)
+
+
+def moderate(message: str) -> SafetyVerdict:
+    """Optional second check (SAFETY_MODERATION=true) with OpenAI's moderation model, for abuse the rules
+    above don't spell out. Fails open: no key, a timeout or an API error lets the message through, so an
+    outage never blocks customers (the rule-based gate has already run)."""
+    settings = get_settings()
+    if not settings.openai_api_key:
+        return SafetyVerdict(True)
+    try:
+        from openai import OpenAI
+
+        client = OpenAI(api_key=settings.openai_api_key, base_url=settings.openai_base_url or None,
+                        timeout=5, max_retries=0)
+        result = client.moderations.create(model="omni-moderation-latest", input=message).results[0]
+    except Exception:
+        logging.getLogger(__name__).warning("Moderation check unavailable; message allowed by the rule-based gate")
+        return SafetyVerdict(True)
+    if not result.flagged:
+        return SafetyVerdict(True)
+    flagged = [name for name, hit in result.categories.model_dump(by_alias=True).items() if hit]
+    rule = "moderation:" + (flagged[0] if flagged else "flagged")
+    return SafetyVerdict(False, "abuse", rule, REPLIES["abuse"])
 
 
 def log_blocked(verdict: SafetyVerdict, message: str, conversation_id: str | None) -> None:

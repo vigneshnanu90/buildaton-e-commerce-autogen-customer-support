@@ -61,7 +61,7 @@
   .lane3 > .box { flex: 1; }
 
   /* bottom cards */
-  .cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+  .cards { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
   .card { border-radius: 9px; padding: 10px 14px 11px; border: 2px solid; }
   .card h4 { margin: 0 0 4px; font-size: 18px; }
   .card li { font-size: 14px; line-height: 1.32; }
@@ -77,21 +77,21 @@
 <div id="canvas">
   <header>
     <h1>NovaShop E-Commerce Support Agent: Multi-Agent Architecture</h1>
-    <p>Next.js UI • FastAPI • Safety gate • CrewAI Flow with 3 agents • 10 test customers • 200-product catalog • Hybrid RAG (ChromaDB + BM25) • Gmail escalation with attachments</p>
+    <p>3D Next.js UI with a Live Route • FastAPI • Safety gate • Instant order status • CrewAI Flow with 3 agents • Hybrid RAG (ChromaDB + BM25) • Gmail escalation • per-reply token metering</p>
   </header>
 
   <!-- 1. Users & frontend -->
   <section class="band">
-    <div class="label"><div class="ico">🧑‍💻</div><div class="t">Users &amp; Frontend</div><div class="s">Next.js 16 UI<br>React · TypeScript<br>10 test profiles</div></div>
+    <div class="label"><div class="ico">🧑‍💻</div><div class="t">Users &amp; Frontend</div><div class="s">Next.js 16 · React 19<br>three.js · Tailwind 4<br>10 test profiles</div></div>
     <div class="lane">
       <div class="box green" id="b1"><h3><span class="num">1</span>Chat with Nova</h3>
-        <p>Customer asks in the chat (home page or “Ask Nova” drawer) and can attach proof: <b>PNG / JPG / PDF ≤ 5 MB</b>, type &amp; size checked in the browser.</p></div>
+        <p><b>“Ask Nova”</b> icon (bottom corner) opens the chat docked on the right, with a close button and a <b>mini Live Route</b> on top. Hero quick actions open it too. Attach proof: <b>PNG / JPG / PDF ≤ 5 MB</b>.</p></div>
       <div class="box blue" id="b2"><h3><span class="num">2</span>Self-service pages</h3>
-        <p>Profile menu: <b>10 test customers</b> · Orders · Cart + catalog search (stock, alternatives) · Help center · Contact support form with proof upload.</p></div>
+        <p>3D home (three.js hero) · <b>Live Route</b> map · scroll-driven <b>parcel tracker</b> · cart &amp; FAQ search · Orders, Cart, Help center, Contact support pages · <b>10 test customers</b>.</p></div>
       <div class="box blue" id="b3"><h3><span class="num">3</span>REST calls to the API</h3>
         <p><code>X-User-Id</code> on every call · <code>POST /api/chat</code> {conversation_id, message, attachment_ids} · <code>POST /api/attachments</code> · orders, cart, catalog, FAQs, escalations.</p></div>
-      <div class="box teal" id="b9"><h3><span class="num">10</span>Reply, cards &amp; trace</h3>
-        <p>Reply + order / cart / FAQ / <b>substitute products</b> / escalation cards (or the <b>open ticket</b>), and <b>“Behind the reply”</b>: safety gate, agent route, tool, RAG step.</p></div>
+      <div class="box teal" id="b9"><h3><span class="num">10</span>Reply, cards &amp; Live Route</h3>
+        <p>Reply + order / cart / FAQ / substitute / escalation cards and status-aware chips. The <b>Live Route</b> lights You → Safety → Managing → specialist → data <b>once</b> per question, with that reply’s <b>tokens · calls</b>; the tracker shows the order.</p></div>
     </div>
   </section>
 
@@ -102,18 +102,18 @@
       <div class="box purple" id="b4"><h3><span class="num">4</span>FastAPI validation</h3>
         <p><code>X-User-Id</code> → current user (ContextVar): orders, cart, tickets, files &amp; chat memory scoped per profile. <b>422</b> · <b>404</b> · <b>409</b> · <b>413/415</b> upload · <b>503</b>.</p></div>
       <div id="safe"><div class="diamond red"><span class="num">5</span><span>Is the<br>request valid<br>&amp; safe?</span></div></div>
-      <div id="dec"><div class="diamond"><span class="num">6</span><span>OpenAI key<br>&amp; engine =<br>agents?</span></div></div>
+      <div id="dec"><div class="diamond"><span class="num">6</span><span>Needs the<br>agents?</span></div></div>
       <div class="box rose" id="reject"><h3>Refuse &amp; log</h3>
         <ul><li>Prompt injection · abuse / threats · card no., CVV, SSN, password · empty</li><li>Polite refusal; no agent sees it; not kept in memory</li><li><code>safety_log.xlsx</code>, personal data masked</li></ul></div>
-      <div class="box grey" id="rules"><h3>Keyword router</h3>
-        <p>No key / LLM down in <code>auto</code>: same services, <code>engine: "rules"</code>.</p></div>
+      <div class="box grey" id="rules"><h3>Answered without the LLM</h3>
+        <ul><li><b>Instant status</b>: plain “where is order NV…?” from orders.xlsx, <b>0 tokens</b></li><li>Keyword router when there’s no key or the LLM is down</li></ul></div>
 
       <div id="flow"><span class="tag">CrewAI SupportFlow · start → router → agent turn (one-task Crew) → router … ≤ 6 turns</span>
         <div class="box purple" id="b5"><h3><span class="num">7</span>Managing Agent (router)</h3>
-          <p>Speaks first. Answers greetings &amp; off-topic itself; otherwise hands off with <code>transfer_to_order_agent</code> / <code>transfer_to_support_agent</code> (<code>result_as_answer</code>). Follow-ups go back to the previous specialist. Context: the signed-in profile, date, currency.</p></div>
+          <p>Speaks first. Answers greetings &amp; off-topic itself; otherwise hands off with <code>transfer_to_order_agent</code> / <code>transfer_to_support_agent</code> (<code>result_as_answer</code>). Follow-ups go back to the previous specialist. Fixed instructions first, then profile, date &amp; currency (prompt-cache friendly); last 6 exchanges of history.</p></div>
         <div class="box green" id="b7a"><h3><span class="num">8A</span>Order Agent</h3>
           <p><code>get_order</code> · <code>find_orders</code> · <code>list_my_orders</code> · <code>place_order</code> · <code>update_shipping_address</code> · <code>cancel_order</code> · <code>delete_order</code> · <code>view_cart</code> · <code>list_products</code> · <code>find_substitutes</code> · <code>add_to_cart</code> · <code>set_cart_quantity</code> · <code>remove_from_cart</code></p>
-          <ul style="margin-top:4px"><li>Out of stock → offers in-stock substitutes from other brands</li><li>Every fact from a tool result; tools run as the request’s user</li></ul></div>
+          <ul style="margin-top:4px"><li>Model reads a <b>trimmed order</b> (no image, email, full timeline); the UI cards get the full record</li><li>Never says “delivered” unless it is; past-due orders are “running late”</li><li>Out of stock → in-stock substitutes from other brands</li></ul></div>
         <div class="box orange" id="b7b"><h3><span class="num">8B</span>Support Agent</h3>
           <p><code>search_faqs</code> (hybrid RAG) → <code>record_answer</code> (faq · general_knowledge · unknown · off_topic) → reply, or <code>show_escalation_form</code> / <code>escalate_to_human</code>. Learns new general answers.</p>
           <ul style="margin-top:4px"><li>Open ticket for the same issue &lt; 24 h → shows it, no second ticket</li><li>Files attached in the chat go with the escalation email</li></ul></div>
@@ -126,7 +126,7 @@
     <div class="label"><div class="ico">🗄️</div><div class="t">Data Stores &amp; Channels</div><div class="s">Integration layer<br>(per-file locks, atomic saves)</div></div>
     <div class="lane lane3">
       <div class="box blue" id="d1"><h3><span class="num">9</span>orders.xlsx</h3>
-        <ul><li>orders of 10 customers · timelines</li><li>catalog: <b>200 products</b>, brand, stock</li><li>payment &amp; tracking details</li></ul></div>
+        <ul><li>orders of 10 customers · timelines</li><li>catalog: <b>200 products</b>, brand, stock</li><li>sample dates <b>follow today</b> (moved daily)</li></ul></div>
       <div class="box green" id="d2"><h3>cart.xlsx</h3>
         <ul><li>one cart per customer (<code>user_id</code>)</li><li>add = row <b>appended</b>, remove = deleted</li><li>cart_log: full history</li></ul></div>
       <div class="box teal" id="d3"><h3>FAQ docs → ChromaDB + BM25</h3>
@@ -146,12 +146,15 @@
       <li><code>await flow.kickoff_async()</code> per message</li>
       <li>Handoffs = transfer tools + Flow router</li>
       <li>No delegation, no tool-result cache, turn &amp; iteration caps</li></ul></div>
+    <div class="card rose"><h4>💸 Token use (per reply)</h4><ul>
+      <li>Metered per agent turn (delta of the shared LLM’s counters)</li>
+      <li>Status by ID: <b>0</b> · order lookup ≈ <b>5.3k</b> · my orders ≈ <b>6.5k</b> (was ~10k) · FAQ ≈ 6.6k</li></ul></div>
     <div class="card orange"><h4>🔎 Hybrid RAG (measured)</h4><ul>
       <li>cosine + 0.07 × BM25: hit@1 <b>93.6%</b> (dense 91.5%)</li>
       <li>hit@3 100% · MRR 0.965 · RAGAS faithfulness 0.866</li>
       <li>Exact keyword matches kept as related FAQs</li></ul></div>
     <div class="card green"><h4>✅ Quality &amp; Config</h4><ul>
-      <li>117/117 pytest · 139/139 Playwright e2e passed (UI + API + live agents)</li>
+      <li>149/149 pytest · 139/139 Playwright e2e (UI + API + live agents)</li>
       <li>Models, limits &amp; RAG settings from <code>.env</code></li>
       <li>CrewAI telemetry off · Gmail off in tests</li></ul></div>
   </section>

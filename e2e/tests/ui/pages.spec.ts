@@ -87,7 +87,7 @@ tc("UI-ORD-07", "'Ask Nova about this' opens the chat and answers about that ord
   const drawer = page.getByRole("dialog", { name: "Chat with Nova" });
   await expect(drawer).toBeVisible();
   await expect(drawer.getByLabel("Nova is typing")).toBeHidden({ timeout: 120_000 });
-  await expect(drawer.getByText("Order #NV561230")).toBeVisible();
+  await expect(drawer.getByText("Order #NV561230", { exact: true })).toBeVisible(); // the order card
 });
 
 // ---- /cart --------------------------------------------------------------------------------------
@@ -247,7 +247,7 @@ tc("UI-SUP-03", "Related order list comes from the customer's real orders", {
 
 // ---- layout -------------------------------------------------------------------------------------
 
-tc("UI-NAV-01", "Navigation reaches every page; the chat drawer works away from home", {
+tc("UI-NAV-01", "Navigation reaches every page; the chat drawer opens and closes", {
   type: "positive", req: ["REQ-UI"],
   expected: "Orders, Cart, FAQs and Contact support links load their pages; 'Ask Nova' opens and closes the chat drawer",
 }, async ({ page }) => {
@@ -257,7 +257,7 @@ tc("UI-NAV-01", "Navigation reaches every page; the chat drawer works away from 
     await nav.getByRole("link", { name: new RegExp(`^${link}`) }).click();
     await expect(page.getByRole("heading", { name: heading })).toBeVisible();
   }
-  await page.getByRole("button", { name: "Ask Nova" }).first().click();
+  await page.getByLabel("Ask Nova", { exact: true }).click();
   await expect(chatPanel(page)).toBeVisible();
   await page.getByRole("button", { name: "Close chat" }).click();
   await expect(page.getByRole("dialog", { name: "Chat with Nova" })).toHaveCount(0);

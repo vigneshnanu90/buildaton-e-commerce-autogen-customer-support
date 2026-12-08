@@ -75,7 +75,7 @@ export function ChatPanel({ className = "" }: { className?: string }) {
                   {m.files.map((f) => <FileChip key={f.attachment_id} file={f} />)}
                 </div>
               ) : null}
-              <span className="mt-1 text-[11px] text-muted">{time(m.at)}</span>
+              <span className="mt-1 text-[11px] text-muted" suppressHydrationWarning>{time(m.at)}</span>
             </div>
           ) : (
             <div key={m.id} className="rise flex gap-2.5">
@@ -89,7 +89,7 @@ export function ChatPanel({ className = "" }: { className?: string }) {
                 )}
                 <p className="rounded-2xl rounded-tl-md bg-white/[0.07] px-4 py-2.5 text-sm leading-relaxed">{m.text}</p>
                 {m.attachments?.map((a, i) => <Attachment key={i} a={a} />)}
-                <span className="block text-[11px] text-muted">{time(m.at)}</span>
+                <span className="block text-[11px] text-muted" suppressHydrationWarning>{time(m.at)}</span>
               </div>
             </div>
           ),

@@ -69,6 +69,14 @@ class ChatRequest(BaseModel):
     attachment_ids: list[str] = Field(default_factory=list, max_length=3)
 
 
+class TokenUsage(BaseModel):
+    """LLM usage for one reply, summed over every agent turn (agents engine only)."""
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+    total_tokens: int = 0
+    llm_calls: int = 0
+
+
 class ChatResponse(BaseModel):
     message_id: str
     reply: str
@@ -81,3 +89,4 @@ class ChatResponse(BaseModel):
     route: list[str] = []  # agents that took part, in order, e.g. ["managing_agent", "order_agent"]
     safety: SafetyCategory | None = None  # set when the safety gate refused the message (no agent saw it)
     files: list[Attachment] = []  # the customer's attachments that came with this message
+    usage: TokenUsage | None = None  # LLM tokens spent on this reply (None for the rules engine / safety gate)

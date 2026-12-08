@@ -57,6 +57,11 @@ export default defineConfig({
         GMAIL_USER: "",
         GMAIL_APP_PASSWORD: "",
         CHAT_ENGINE: "agents",
+        // the suite sends chats and uploads much faster than a person; the limits have their own pytest tests
+        RATE_LIMIT_CHAT_PER_MIN: "0",
+        RATE_LIMIT_UPLOADS_PER_MIN: "0",
+        // the agent tests ask "Where is order NV…?" to test the agents; the instant (no-LLM) answer has pytest tests
+        QUICK_ORDER_STATUS: "false",
         PYTHONIOENCODING: "utf-8",
       },
     },

@@ -6,6 +6,7 @@
 Run:  uvicorn app.main:app --reload --port 8000   (docs at /docs)
 """
 
+import asyncio
 import logging
 import re
 from contextlib import asynccontextmanager
@@ -14,16 +15,35 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app import seed
+from app import sample_dates, seed
 from app.config import get_settings
 from app.errors import (
     ConflictError, DetailedConflictError, InvalidUploadError, NotFoundError, StoreUnavailableError,
 )
+from app.middleware import RateLimitMiddleware, RequestIdMiddleware
 from app.routers import attachments, cart, chat, escalations, faqs, orders, safety, users
-from app.services import faq_service
+from app.services import faq_service, upload_service
 from app.users import UserContextMiddleware
 
 log = logging.getLogger("uvicorn.error")
+
+_app_log = logging.getLogger("app")  # app.* loggers (chat summary, fallbacks, safety refusals) print like uvicorn's
+if not _app_log.handlers:
+    _handler = logging.StreamHandler()
+    _handler.setFormatter(logging.Formatter("%(levelname)-9s %(name)s: %(message)s"))
+    _app_log.addHandler(_handler)
+    _app_log.setLevel(get_settings().log_level.upper())
+    _app_log.propagate = False
+
+
+async def _refresh_sample_dates_daily():
+    """A server left running past midnight moves the sample dates too (checked hourly)."""
+    while True:
+        await asyncio.sleep(3600)
+        try:
+            await asyncio.to_thread(sample_dates.refresh)
+        except Exception:
+            log.exception("Couldn't move the sample orders' dates forward")
 
 
 @asynccontextmanager
@@ -31,6 +51,11 @@ async def lifespan(_: FastAPI):
     written = seed.ensure_data()
     if written:
         log.info("Seeded sample data: %s", ", ".join(written))
+    sample_dates.refresh()  # sample orders' dates follow today, so open orders aren't shown as overdue
+    daily = asyncio.create_task(_refresh_sample_dates_daily())
+    purged = upload_service.purge_unsent()
+    if purged:
+        log.info("Deleted %d uploaded file(s) that were never sent to support", purged)
     try:  # build/refresh the FAQ vector index now, so the first chat message doesn't wait for it
         s = faq_service.stats()
         log.info("FAQ knowledge base: %d answers (%d learned), %d indexed with %s", s.total, s.learned, s.indexed, s.embedder)
@@ -41,7 +66,10 @@ async def lifespan(_: FastAPI):
         log.warning("GMAIL_APP_PASSWORD doesn't look like a Gmail app password (16 letters). Gmail refuses the "
                     "normal account password: create one at https://myaccount.google.com/apppasswords "
                     "(needs 2-Step Verification). Until then escalation tickets are saved but not emailed.")
-    yield
+    try:
+        yield
+    finally:
+        daily.cancel()
 
 
 app = FastAPI(
@@ -51,12 +79,16 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-app.add_middleware(UserContextMiddleware)  # X-User-Id -> current user (added first = runs inside CORS)
+# Added first = runs innermost. All run inside CORS, so a 400/429 they return still has CORS headers.
+app.add_middleware(UserContextMiddleware)  # X-User-Id -> current user
+app.add_middleware(RateLimitMiddleware)    # POST /api/chat and /api/attachments per user + IP
+app.add_middleware(RequestIdMiddleware)    # X-Request-ID on every response and in the chat log line
 app.add_middleware(
     CORSMiddleware,
     allow_origins=get_settings().cors_origin_list,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["X-Request-ID", "Retry-After"],
 )
 
 
@@ -88,4 +120,42 @@ for r in (chat.router, orders.router, cart.router, faqs.router, escalations.rout
 
 @app.get("/health", tags=["Health"])
 def health():
+    """Liveness: the process answers (used by the e2e web server check)."""
     return {"status": "ok"}
+
+
+@app.get("/api/health", tags=["Health"])
+def health_details():
+    """Readiness: can the data files be read, is the FAQ index built, which engine and email are on.
+    status is "ok", or "degraded" with the failing check (e.g. a workbook locked by Excel)."""
+    from app.storage.stores import cart_store, escalations_store, orders_store, safety_store
+
+    settings = get_settings()
+    checks: dict[str, str] = {}
+    for store in (orders_store(), cart_store(), escalations_store(), safety_store()):
+        try:
+            with store.transaction():
+                pass
+            checks[store.path.name] = "ok"
+        except StoreUnavailableError as e:
+            checks[store.path.name] = str(e)
+        except Exception as e:  # unreadable or corrupt file
+            checks[store.path.name] = f"error: {type(e).__name__}"
+    try:
+        s = faq_service.stats()
+        checks["faq_index"] = "ok" if s.indexed else "empty"
+        faq = {"answers": s.total, "indexed": s.indexed, "embedder": s.embedder}
+    except Exception as e:
+        checks["faq_index"] = f"error: {type(e).__name__}"
+        faq = None
+    healthy = all(v == "ok" for v in checks.values())
+    return {
+        "status": "ok" if healthy else "degraded",
+        "checks": checks,
+        "faq": faq,
+        "chat_engine": "agents" if settings.use_agents else "rules",
+        "model": settings.openai_model if settings.use_agents else None,
+        "gmail": "on" if settings.gmail_enabled else "off (tickets are saved as queued)",
+        "safety_gate": settings.safety_gate,
+        "safety_moderation": settings.safety_moderation and bool(settings.openai_api_key),
+    }

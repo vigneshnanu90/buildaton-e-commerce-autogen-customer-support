@@ -21,6 +21,7 @@ class Settings(BaseSettings):
     data_dir: Path = BACKEND_DIR / "data"
     cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
     currency: str = "USD"
+    log_level: str = "INFO"  # for the app's own loggers (app.*), e.g. the one-line summary of each chat
 
     # Test profiles live in app/users.py; requests without an X-User-Id header act for this one.
     default_user_id: str = "u01"
@@ -34,6 +35,14 @@ class Settings(BaseSettings):
     # Safety gate before the agents: prompt injection, abuse and personal data (card numbers, SSNs,
     # passwords) are refused and written to safety_log.xlsx.
     safety_gate: bool = True
+    # Optional second safety check with OpenAI's moderation model (needs OPENAI_API_KEY). It runs after
+    # the rule-based gate and lets the message through if the moderation call fails.
+    safety_moderation: bool = False
+    # Uploaded files that were never sent to support are deleted at startup after this many hours.
+    upload_retention_hours: int = 48
+    # Per user (and IP) limits on chat messages and uploads per minute; 0 turns a limit off.
+    rate_limit_chat_per_min: int = 20
+    rate_limit_uploads_per_min: int = 10
 
     # Chat engine: "agents" = CrewAI multi-agent crew (needs OPENAI_API_KEY),
     # "rules" = offline keyword router, "auto" = agents when a key is set, else rules.
@@ -42,9 +51,15 @@ class Settings(BaseSettings):
     openai_model: str = "gpt-4.1-mini"
     openai_base_url: str = ""  # optional: Azure/OpenAI-compatible gateway
     openai_temperature: float | None = None  # None = the model's default
-    chat_history_turns: int = 10  # user+assistant pairs kept per conversation
+    chat_history_turns: int = 6   # user+assistant pairs kept per conversation (each is resent on every LLM call)
+    sample_dates_follow_today: bool = True  # move the sample orders' dates forward each day (app/sample_dates.py)
+    quick_order_status: bool = True  # plain "where is order NV…?" answered from orders.xlsx, no LLM call
     agent_max_turns: int = 6      # agent turns per message (each handoff starts one); stops handoff loops
     agent_max_iter: int = 6       # tool-call iterations per agent turn
+    # A stuck LLM call must not hang the chat: each call gives up after OPENAI_TIMEOUT_S, a whole reply
+    # after CHAT_TIMEOUT_S (in "auto" mode the keyword router then answers instead).
+    openai_timeout_s: float = 30
+    chat_timeout_s: float = 90
 
     # FAQ RAG: "openai" embeddings (text-embedding-3-small) or an offline "hash" embedder;
     # "auto" = openai when OPENAI_API_KEY is set.

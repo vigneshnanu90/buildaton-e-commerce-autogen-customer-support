@@ -245,6 +245,9 @@ def ensure_data(reset: bool = False) -> list[str]:
         if reset or not store.exists():
             store.create(seed)
             written.append(store.path.name)
+            if "orders" in seed:
+                from app import sample_dates
+                sample_dates.reset_marker()  # freshly written: the orders are back at their sample day
     if not reset:
         written += _upgrade()
     missing = [f for f in FAQ_DOCS if not (settings.faqs_dir / f).exists()]

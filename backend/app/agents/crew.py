@@ -35,7 +35,7 @@ from crewai.llms.base_llm import BaseLLM  # noqa: E402
 from crewai.tools import BaseTool, tool  # noqa: E402
 from pydantic import BaseModel, PrivateAttr  # noqa: E402
 
-from app.agents.tools import ORDER_TOOLS, SUPPORT_TOOLS  # noqa: E402
+from app.agents.tools import ORDER_TOOLS, SUPPORT_TOOLS, for_model  # noqa: E402
 from app.users import current_user  # noqa: E402
 
 MANAGING, ORDER, SUPPORT = "managing_agent", "order_agent", "support_agent"
@@ -99,6 +99,13 @@ cancel_order (stops it, refunds it). "Remove" or "delete" an order means delete_
 record from the order history; if the order is still open (not delivered or cancelled), say that
 deleting the record doesn't stop or refund it. Dates: say them as given in eta_text / delivered_text (e.g. "Mon, Dec 7 (tomorrow)"). Don't work out
 "today"/"tonight" yourself and don't give a time of day; the customer's time zone is unknown.
+Returns and exchanges: "return it" / "this item" means the order from the previous turn. Look that order up
+by ID (get_order), or with find_orders using the product words and no status filter: never search only
+delivered orders to find it. Then go by its status. Delivered: offer what customer_can says. Not delivered
+yet: say plainly that it hasn't arrived, with its status and date (e.g. "Your Stride Running Shoes (NV702001)
+haven't been delivered yet: they've shipped and should arrive Fri, Dec 4"), that a return can be started
+once it's delivered, and what customer_can says for now. Never say an order is or was delivered unless its
+status is "delivered".
 Next steps: mention them only when the customer asks to change, cancel or return something (a plain
 status question gets just the status and date). Only offer what a tool result says (customer_can / customer_cannot, or the text of an error).
 Don't invent other options such as calling the carrier. If none fits, offer to connect them with support.
@@ -174,6 +181,12 @@ class Step:
 class RunLog:
     steps: list[Step] = field(default_factory=list)
     handoff: str | None = None  # set by a transfer tool during the current agent turn
+    usage: dict[str, int] = field(default_factory=dict)  # LLM tokens and calls, summed over agent turns
+
+    def add_usage(self, metrics) -> None:
+        for key, name in (("prompt_tokens", "prompt_tokens"), ("completion_tokens", "completion_tokens"),
+                          ("total_tokens", "total_tokens"), ("successful_requests", "llm_calls")):
+            self.usage[name] = self.usage.get(name, 0) + int(getattr(metrics, key, 0) or 0)
 
     def add(self, *args, **kwargs) -> None:
         self.steps.append(Step(*args, **kwargs))
@@ -192,8 +205,8 @@ def _logged_tool(fn: Callable[..., str], agent: str, log: RunLog) -> BaseTool:
         except Exception as e:
             log.add(agent, "tool", fn.__name__, str(e), is_error=True)
             raise
-        log.add(agent, "tool", fn.__name__, result)
-        return result
+        log.add(agent, "tool", fn.__name__, result)  # full result: the UI cards are built from it
+        return for_model(result)                      # trimmed copy for the model (fewer tokens)
     return tool(fn.__name__)(run)
 
 
@@ -218,7 +231,9 @@ def build_agents(llm: BaseLLM, log: RunLog) -> dict[str, Agent]:
         tools += [_handoff_tool(name, target, log) for target in spec["handoffs"]]
         agents[name] = Agent(
             role=spec["role"], goal=spec["goal"],
-            backstory=f"{spec['prompt']}\n{context}\n{STYLE}",
+            # the per-user, per-day context goes last so the long fixed part stays identical between
+            # calls and OpenAI's prompt cache can bill it at the cached rate
+            backstory=f"{spec['prompt']}\n{STYLE}\n{context}",
             tools=tools, llm=llm,
             allow_delegation=False,  # routing is done with the transfer tools above
             cache=False,             # never reuse a tool result: "add it again" must add again
@@ -271,6 +286,14 @@ class SupportFlow(Flow[SupportState]):
     def receive_message(self):
         self.state.next_agent = MANAGING  # the Managing Agent always speaks first
 
+    def _usage_snapshot(self):
+        """The shared LLM's cumulative token counters (a copy), or None if the LLM doesn't track them."""
+        summary = getattr(self._llm, "get_token_usage_summary", None)
+        try:
+            return summary() if callable(summary) else None
+        except Exception:  # a test double or provider without usage tracking
+            return None
+
     async def _agent_turn(self, name: str) -> None:
         self.state.turns += 1
         self._log.handoff = None
@@ -284,7 +307,15 @@ class SupportFlow(Flow[SupportState]):
         )
         crew = Crew(agents=[agent], tasks=[task], process=Process.sequential, verbose=False)
         conversation = _task_description(self.state.history, self.state.message, self.state.previous_agent)
+        before = self._usage_snapshot()
         output = await crew.kickoff_async(inputs={"conversation": conversation})
+        # Crew.token_usage is the shared LLM's lifetime total (get_llm() is cached), not this turn's cost:
+        # count only what this turn added.
+        after = self._usage_snapshot()
+        if before is not None and after is not None:
+            self._log.add_usage(after.delta_since(before))
+        elif output.token_usage is not None:
+            self._log.add_usage(output.token_usage)
         if self._log.handoff:
             self.state.previous_agent, self.state.next_agent = name, self._log.handoff
         else:

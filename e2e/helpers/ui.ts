@@ -1,12 +1,24 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
-/** The chat panel on the home page (or the "Ask Nova" drawer on other pages). */
+/** The chat panel inside the "Ask Nova" drawer (docked on the right on desktop). */
 export const chatPanel = (page: Page): Locator =>
   page.getByRole("region", { name: "Chat with Nova" }).or(page.getByRole("dialog", { name: "Chat with Nova" })).first();
 
+/** The chat starts closed behind the "Ask Nova" launcher; open it if needed and return the panel. */
+export async function openChat(page: Page): Promise<Locator> {
+  const dialog = page.getByRole("dialog", { name: "Chat with Nova" });
+  if (!(await dialog.isVisible())) await page.getByLabel("Ask Nova", { exact: true }).click();
+  await expect(dialog).toBeVisible();
+  return chatPanel(page);
+}
+
+/** The home page's Live Route diagram: one node per agent / data store, `data-on` when the last reply used it. */
+export const flowNode = (page: Page, id: "you" | "gate" | "router" | "order" | "support" | "orders" | "cart" | "faq" | "gmail") =>
+  page.getByTestId(`flow-${id}`);
+
 /** Type a message, send it and wait for the agents' reply. Returns the last assistant message block. */
 export async function askNova(page: Page, text: string): Promise<Locator> {
-  const panel = chatPanel(page);
+  const panel = await openChat(page);
   await panel.locator("#chat-input").fill(text);
   await panel.getByRole("button", { name: "Send" }).click();
   const typing = panel.getByLabel("Nova is typing");

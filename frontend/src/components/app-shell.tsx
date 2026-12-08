@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { Bot, Check, ChevronDown, CloudOff, CircleHelp, Headset, Home, MessageCircle, Package, ShoppingCart, Sparkles, X } from "lucide-react";
 import { useCart, useChat, useUser } from "./providers";
 import { ChatPanel } from "./chat/chat-panel";
+import { MiniRoute } from "./chat/mini-route";
 import { USE_MOCK } from "@/lib/api";
 import { API_STATUS_EVENT } from "@/lib/api/http";
 
@@ -97,16 +98,35 @@ function AccountMenu() {
   );
 }
 
+/** True on screens wide enough to show the chat docked beside the page (Tailwind's lg). */
+function useIsDesktop() {
+  const [desktop, setDesktop] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 1024px)");
+    const on = () => setDesktop(mq.matches);
+    on();
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, []);
+  return desktop;
+}
+
 export function AppShell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const { count } = useCart();
-  const { drawerOpen, setDrawerOpen } = useChat();
-  const onHome = isActive(path, "/");
+  const { drawerOpen, setDrawerOpen, pending } = useChat();
+  const desktop = useIsDesktop();
+  const docked = drawerOpen && desktop;
+
+  // On wide screens the chat docks to the right and the page narrows beside it (--dock), so both stay usable.
+  useEffect(() => {
+    document.documentElement.style.setProperty("--dock", docked ? "440px" : "0px");
+  }, [docked]);
 
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className="flex min-h-screen flex-col pr-[var(--dock,0px)]">
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-violet focus:px-3 focus:py-2">Skip to content</a>
-      <header className="sticky top-0 z-30 border-b border-line bg-ink/70 backdrop-blur-xl">
+      <header className="sticky top-0 z-30 border-b border-line bg-ink/90">
         <div className="mx-auto flex h-16 max-w-[1400px] items-center gap-6 px-4 sm:px-6">
           <Link href="/" className="flex items-center gap-2.5">
             <span className="grid size-9 place-items-center rounded-xl bg-gradient-to-br from-violet to-violet-deep shadow-lg shadow-violet/30">
@@ -161,24 +181,29 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         })}
       </nav>
 
-      {/* Chat everywhere: floating launcher + drawer on non-home pages */}
-      {!onHome && (
+      {/* Chat everywhere: a launcher in the corner; open, it docks on the right (desktop) or covers the screen (mobile) */}
+      {!drawerOpen && (
+        <button onClick={() => setDrawerOpen(true)} aria-label="Ask Nova"
+          className="chat-launcher btn-primary fixed bottom-20 right-5 z-40 flex items-center gap-2 rounded-full py-3 pl-3 pr-5 text-sm font-medium md:bottom-6">
+          <span className="relative grid size-8 place-items-center rounded-full bg-white/15">
+            <MessageCircle className="size-5" />
+            {pending && <span className="absolute -right-0.5 -top-0.5 size-2.5 animate-ping rounded-full bg-mint" />}
+          </span>
+          Ask Nova
+        </button>
+      )}
+      {drawerOpen && (
         <>
-          <button onClick={() => setDrawerOpen(true)} aria-label="Ask Nova"
-            className="btn-primary fixed bottom-20 right-5 z-30 flex items-center gap-2 rounded-full px-4 py-3 text-sm font-medium md:bottom-6">
-            <MessageCircle className="size-5" /> Ask Nova
-          </button>
-          {drawerOpen && (
-            <div className="fixed inset-0 z-40 flex justify-end bg-black/50" onClick={() => setDrawerOpen(false)}>
-              <div role="dialog" aria-label="Chat with Nova" className="rise flex h-full w-full max-w-md flex-col bg-ink-2 p-3" onClick={(e) => e.stopPropagation()}>
-                <div className="mb-2 flex items-center justify-between px-1">
-                  <span className="flex items-center gap-2 text-sm text-muted"><Bot className="size-4" /> Your conversation continues here</span>
-                  <button onClick={() => setDrawerOpen(false)} aria-label="Close chat" className="rounded-full p-2 hover:bg-white/10"><X className="size-5" /></button>
-                </div>
-                <ChatPanel className="min-h-0 flex-1" />
-              </div>
+          {!desktop && <div className="fixed inset-0 z-40 bg-black/50" onClick={() => setDrawerOpen(false)} aria-hidden="true" />}
+          <div role="dialog" aria-label="Chat with Nova" aria-modal={!desktop}
+            className="chat-dock fixed inset-y-0 right-0 z-50 flex w-full flex-col border-l border-line bg-[#0f0d29] p-3 shadow-[-30px_0_80px_-30px_rgba(0,0,0,.7)] lg:w-[440px]">
+            <div className="mb-2 flex items-center justify-between px-1">
+              <span className="flex items-center gap-2 text-sm text-muted"><Bot className="size-4" /> Nova · your support assistant</span>
+              <button onClick={() => setDrawerOpen(false)} aria-label="Close chat" className="rounded-full p-2 hover:bg-white/10"><X className="size-5" /></button>
             </div>
-          )}
+            <MiniRoute />
+            <ChatPanel className="min-h-0 flex-1" />
+          </div>
         </>
       )}
     </div>

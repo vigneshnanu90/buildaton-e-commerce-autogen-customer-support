@@ -154,6 +154,14 @@ export interface ChatResponse {
   route?: string[];            // agents that took part, e.g. ["managing_agent", "order_agent"]
   safety?: SafetyCategory | null; // set when the safety gate refused the message
   files?: UploadedFile[];         // attachments that came with the message
+  usage?: TokenUsage | null;      // LLM tokens for this reply (agents engine only)
+}
+
+export interface TokenUsage {
+  prompt_tokens: number;
+  completion_tokens: number;
+  total_tokens: number;
+  llm_calls: number;
 }
 
 export interface ChatMessage {
@@ -167,4 +175,5 @@ export interface ChatMessage {
   suggestions?: string[];
   files?: UploadedFile[];        // user message: files sent with it
   safety?: SafetyCategory | null; // assistant message: the safety gate refused the user's message
+  usage?: TokenUsage | null;      // assistant message: LLM tokens spent on it
 }
