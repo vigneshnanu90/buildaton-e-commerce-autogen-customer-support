@@ -46,6 +46,7 @@
   <li><a href="#unhappy">Unhappy paths</a></li>
   <li><a href="#api">REST API</a></li>
   <li><a href="#tokens">Token use and cost</a></li>
+  <li><a href="#excel">Data in Excel, MCP and CI</a></li>
   <li><a href="#demo">Demo script</a></li>
 </ol></nav>
 
@@ -172,7 +173,7 @@
 <thead><tr><th>#</th><th>Customer says</th><th>Route</th><th>Tools called</th><th>Data touched</th><th>What the customer sees</th></tr></thead>
 <tbody>
 <tr><td>H1</td><td>"Where is order NV558721?"</td><td>Instant answer (no agents)</td><td>none</td><td>reads <code>orders.xlsx</code></td><td>"Out for delivery and expected Wed, Dec 9", order card, 0 tokens</td></tr>
-<tr><td>H2</td><td>"Is my order on the way?"</td><td>Managing → Order</td><td><code>list_my_orders</code></td><td>reads <code>orders.xlsx</code></td><td>The open order furthest along, with its date; order cards it mentions</td></tr>
+<tr><td>H2</td><td>"Is my order on the way?"</td><td>Managing → Order</td><td><code>list_my_orders</code></td><td>reads <code>orders.xlsx</code></td><td>The open order furthest along (marked by the tool), with its date; one card, plus a count of the other open orders</td></tr>
 <tr><td>H3</td><td>"When will my headphones arrive?"</td><td>Managing → Order</td><td><code>find_orders</code> (query "headphones")</td><td>reads <code>orders.xlsx</code></td><td>The matching order(s), or a short list to pick from</td></tr>
 <tr><td>H4</td><td>"What's the tracking number for NV561230?"</td><td>Managing → Order</td><td><code>get_order</code></td><td>reads <code>orders.xlsx</code></td><td>Carrier and tracking number; a plain status question gets only status + date</td></tr>
 <tr><td>H5</td><td>"Change the address of NV549870 to 12 Park Lane"</td><td>Managing → Order</td><td><code>update_shipping_address</code></td><td>writes <code>orders.xlsx</code></td><td>Confirmation + updated order card (only before shipping)</td></tr>
@@ -201,7 +202,7 @@
 <h3>H2 in detail: order question the agents handle</h3>
 <ol>
 <li>The flow starts the <strong>Managing Agent</strong> with the conversation and "Is my order on the way?". It calls <code>transfer_to_order_agent</code> (LLM call 1).</li>
-<li>The <strong>Order Agent</strong> reads its instructions ("when the customer says just 'my order', call list_my_orders and pick the open order that's furthest along") and calls <code>list_my_orders</code> (LLM call 2).</li>
+<li>The <strong>Order Agent</strong> reads its instructions ("when the customer says just 'my order', call list_my_orders and answer about the order marked furthest_along") and calls <code>list_my_orders</code> (LLM call 2). The tool itself ranks the open orders (out for delivery, then shipped, …; ties: due soonest) and marks the first one, so the model never has to compare statuses and dates.</li>
 <li>The tool loads Alex's 16 orders. The run log keeps the full records; the model gets each order cut to ID, product, status, dates, payment, carrier, tracking and what the customer can do.</li>
 <li>The agent writes the reply with the date as given in <code>eta_text</code> ("Wed, Dec 9 (tomorrow)") (LLM call 3).</li>
 <li>The runner keeps only the order cards the reply mentions, sets <code>tool: "orders_xlsx"</code>, status-aware chips and <code>usage</code> (about 6,500 tokens, 3 calls).</li>
@@ -309,7 +310,7 @@
 <tr><td>Escalations</td><td><code>POST /api/escalations</code>, <code>GET /api/escalations</code>, <code>GET /api/escalations/{id}</code></td><td>409 open ticket for the same issue (+ the ticket), 404</td></tr>
 <tr><td>Attachments</td><td><code>POST /api/attachments</code>, <code>GET /api/attachments/{id}</code></td><td>400 empty, 413 over 5 MB, 415 wrong type, 404, 429</td></tr>
 <tr><td>Safety</td><td><code>GET /api/safety/log</code> (this customer's refused messages, masked)</td><td></td></tr>
-<tr><td>Profiles</td><td><code>GET /api/users</code>, <code>GET /api/users/me</code></td><td>400 unknown user</td></tr>
+<tr><td>Profiles</td><td><code>GET /api/users</code>, <code>GET /api/users/me</code>, <code>PATCH /api/users/me</code> (name, city, address; saved to <code>customers.xlsx</code>)</td><td>400 unknown user, 422 email or unknown field</td></tr>
 <tr><td>Health</td><td><code>GET /health</code> (alive), <code>GET /api/health</code> (each workbook, FAQ index and embedder, engine, model, Gmail, safety gate)</td><td>status "degraded" names the failing check</td></tr>
 </tbody>
 </table>
@@ -332,6 +333,20 @@
 <li><strong>Stable prompt prefix:</strong> fixed instructions first, the customer and date last, so OpenAI's prompt cache can reuse the long part.</li>
 <li><strong>Shorter history:</strong> the last 6 exchanges (<code>CHAT_HISTORY_TURNS</code>).</li>
 </ul>
+
+<h2 id="excel">Data in Excel, MCP and CI</h2>
+<p><strong>Excel is the database.</strong> Every customer action changes a workbook in <code>backend/data/</code> straight away, and <code>tests/test_customers.py</code> checks it by opening the files:</p>
+<table>
+<thead><tr><th>Action</th><th>Workbook · sheet</th><th>Change</th></tr></thead>
+<tbody>
+<tr><td>The 10 customer profiles</td><td><code>customers.xlsx</code> · <code>customers</code></td><td>Seeded on start and read from here; a row added in Excel works without a restart</td></tr>
+<tr><td>Profile change (<code>PATCH /api/users/me</code>)</td><td><code>customers.xlsx</code></td><td>Name, city or address and <code>updated_at</code> (the email is fixed)</td></tr>
+<tr><td>Add to cart / remove from cart</td><td><code>cart.xlsx</code> · <code>cart</code> + <code>cart_log</code></td><td>Row added / row deleted; one history row each</td></tr>
+<tr><td>Place / cancel / remove an order</td><td><code>orders.xlsx</code> · <code>orders</code> + <code>order_events</code></td><td>Rows added / status <code>cancelled</code> / rows deleted</td></tr>
+</tbody>
+</table>
+<p><strong>MCP servers.</strong> <code>python -m app.mcp_server orders</code> (13 order and cart tools) and <code>python -m app.mcp_server support</code> (FAQ search and escalation) offer the agents' own tool functions to any MCP client, such as Claude Desktop or Cursor. Each acts for one test profile (<code>--user u02</code>). The transfer tools, the escalation form and <code>record_answer</code> stay inside the crew.</p>
+<p><strong>CI.</strong> Every push runs ruff, mypy and pytest (176 tests), the frontend lint and build, and the Playwright API project, all without an OpenAI key. The live agent and UI projects run in <em>Live E2E (OpenAI)</em>, a workflow started by hand from the Actions tab that uses the <code>OPENAI_API_KEY</code> repository secret.</p>
 
 <h2 id="demo">Demo script</h2>
 <p>Twelve messages in one conversation show every layer in about 10 minutes. Start the backend (<code>uvicorn app.main:app --reload --port 8000</code>) and the UI (<code>npm run dev</code>), open <code>http://localhost:3000</code> as Alex, and keep the Live Route on screen.</p>
