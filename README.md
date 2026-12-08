@@ -1,6 +1,8 @@
 # NovaShop: E-commerce Support Agent
 
-A multi-agent customer support assistant for an online store.
+A multi-agent customer support assistant for an online store, built with **CrewAI** agents on FastAPI and a Next.js UI.
+
+> The repository name says "autogen" because the agents were first built with Microsoft AutoGen; they were moved to CrewAI. The AutoGen version is kept on the [`backup/autogen-implementation`](https://github.com/vigneshnanu90/buildaton-e-commerce-autogen-customer-support/tree/backup/autogen-implementation) branch.
 
 ```
 UI (Next.js) ──► FastAPI ──► safety gate ──┬─► instant order status (orders.xlsx, no LLM)
@@ -11,6 +13,8 @@ UI (Next.js) ──► FastAPI ──► safety gate ──┬─► instant ord
 ![Architecture](docs/architecture/architecture.png)
 
 The diagram is drawn from [docs/architecture/architecture.html](docs/architecture/architecture.html) (1920×1080; screenshot it at 2× to refresh the PNG).
+
+For a step-by-step walk through every happy and unhappy path the backend handles (with a demo script), see the [backend end-to-end demo guide](docs/architecture/backend-e2e-demo-guide.html).
 
 ## The UI
 
@@ -47,7 +51,7 @@ The sample orders are written as of Dec 6, 2026. On startup, and hourly while th
 frontend/   Next.js 16 UI (chat, orders, cart, FAQs, escalation). See frontend/README.md
 backend/    FastAPI + CrewAI agents on xlsx + a FAQ vector store (RAG). See backend/README.md
 e2e/        Playwright end-to-end tests (UI + API + live agents). Results: TEST_REPORT.md
-backup/     the earlier AutoGen version of the agents (see backup/autogen/README.md)
+docs/       architecture diagram and the backend end-to-end demo guide
 ```
 
 ## Run
@@ -72,7 +76,7 @@ uvicorn app.main:app --reload --port 8000
 |---|---|---|
 | 1 | UI (Next.js) | done (mock or live API via `NEXT_PUBLIC_USE_MOCK`) |
 | 2 | FastAPI (POST / PUT / GET / DELETE) | done |
-| 3 | CrewAI agents (Managing, Order, Support) | done (set `OPENAI_API_KEY` in `backend/.env`). First built with AutoGen; moved to CrewAI, the AutoGen version is in `backup/autogen` |
+| 3 | CrewAI agents (Managing, Order, Support) | done (set `OPENAI_API_KEY` in `backend/.env`). First built with AutoGen; moved to CrewAI, the AutoGen version is on the [`backup/autogen-implementation`](https://github.com/vigneshnanu90/buildaton-e-commerce-autogen-customer-support/tree/backup/autogen-implementation) branch |
 | 4 | End-to-end tests (Playwright UI + API automation) | done, see [TEST_REPORT.md](TEST_REPORT.md) |
 
 To point the UI at the API, create `frontend/.env.local` with `NEXT_PUBLIC_USE_MOCK=false` and `NEXT_PUBLIC_API_BASE_URL=http://localhost:8000`.
@@ -103,3 +107,7 @@ To point the UI at the API, create `frontend/.env.local` with `NEXT_PUBLIC_USE_M
 | UI: yellow "Can't reach the support API" banner | The backend isn't running or `NEXT_PUBLIC_API_BASE_URL` is wrong. Start uvicorn, then press Retry. |
 | Escalation tickets stay `queued`, no email arrives | `GMAIL_APP_PASSWORD` isn't a Google App password. See "Gmail escalation" in [backend/README.md](backend/README.md). |
 | VS Code: `Import "crewai…" could not be resolved` | VS Code is using another Python. [.vscode/settings.json](.vscode/settings.json) points it at `backend/.venv`; if you picked an interpreter before, run **Python: Select Interpreter** and choose `backend\.venv\Scripts\python.exe`. |
+
+## License
+
+[MIT](LICENSE)

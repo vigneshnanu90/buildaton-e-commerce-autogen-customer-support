@@ -6,7 +6,7 @@ pydantic-settings>=2.3
 openpyxl>=3.1
 
 # multi-agent (Managing / Order / Support agents): CrewAI agents, crews and a flow, on OpenAI.
-# (The earlier AutoGen version is kept in backup/autogen and on the backup/autogen-implementation branch.)
+# (The earlier AutoGen version is kept on the backup/autogen-implementation branch.)
 crewai==1.15.50
 
 # FAQ RAG: vector store + BM25 keyword index (hybrid retrieval); OpenAI embeddings (openai comes with crewai)
