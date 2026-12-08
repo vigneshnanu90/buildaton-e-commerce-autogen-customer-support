@@ -120,7 +120,7 @@ tc("AGT-ORD-06", "'Where's my order?' without an ID picks the order furthest alo
   expected: "One card, NV558721 (the open order furthest along), matching the reply",
 }, async ({ request }) => {
   const r = await chat(request, newConversation("myorder"), "Where's my order?");
-  expect(orderIds(r)).toEqual(["NV558721"]);
+  expect(orderIds(r), r.reply).toEqual(["NV558721"]);
   expect(r.reply).toMatch(/backpack|NV558721/i);
 });
 

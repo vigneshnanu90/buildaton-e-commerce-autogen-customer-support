@@ -1,9 +1,9 @@
 """Order Agent tools: the customer's orders in the orders workbook."""
 
-from app.schemas.orders import OrderCreate, OrderStatus, OrderUpdate, PaymentStatus
+from app.schemas.orders import STATUS_RANK, OrderCreate, OrderStatus, OrderUpdate, PaymentStatus
 from app.services import orders_service
 
-from .common import _customer_email, _product_id, _run
+from .common import _customer_email, _dump, _product_id, _run
 
 
 def get_order(order_id: str) -> str:
@@ -11,9 +11,22 @@ def get_order(order_id: str) -> str:
     return _run(lambda: orders_service.get_order(order_id))
 
 
+OPEN_STATUSES = ("placed", "processing", "shipped", "out_for_delivery")
+
+
 def list_my_orders() -> str:
-    """List the signed-in customer's orders, newest first."""
-    return _run(lambda: orders_service.list_orders(_customer_email()))
+    """List the signed-in customer's orders. Open orders come first, the one furthest along first (out for
+    delivery, then shipped, ...; ties: the one due soonest), then the rest newest first. The first open
+    order has furthest_along = true: when the customer just says "my order", that's the one they mean."""
+    def action():
+        orders = orders_service.list_orders(_customer_email())  # newest first
+        open_ = sorted((o for o in orders if o.status in OPEN_STATUSES),
+                       key=lambda o: (-STATUS_RANK.get(o.status, 0), o.eta or "9999"))
+        ranked = [_dump(o) for o in open_ + [o for o in orders if o.status not in OPEN_STATUSES]]
+        if open_:
+            ranked[0]["furthest_along"] = True
+        return ranked
+    return _run(action)
 
 
 def find_orders(query: str = "", status: list[OrderStatus] | None = None,

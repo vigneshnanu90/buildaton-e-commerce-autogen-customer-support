@@ -53,7 +53,7 @@ def _order_view(order: Order) -> dict:
 _CARD_ONLY = ("product_image", "customer_email")
 # In a list of orders the model picks one and names it; get_order gives the full detail when needed.
 _LIST_ONLY_KEEP = ("order_id", "product_name", "quantity", "total", "status", "eta_text", "delivered_text",
-                   "payment_status", "carrier", "tracking_number", "customer_can")
+                   "payment_status", "carrier", "tracking_number", "customer_can", "furthest_along")
 
 
 def _compact_order(data: dict, in_list: bool) -> dict:
