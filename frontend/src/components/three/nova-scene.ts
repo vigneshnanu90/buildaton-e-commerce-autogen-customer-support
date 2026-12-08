@@ -41,8 +41,15 @@ function glowTexture() {
 }
 
 export function mountHeroScene(canvas: HTMLCanvasElement): HeroScene {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25));
+  // Performance (this full-screen scene is the heaviest thing on the page):
+  // - antialias off: the EffectComposer renders into its own buffer, so canvas MSAA only cost GPU time
+  // - pixel ratio 1 for a soft, bloomed background; lowered further below if frames run slow
+  // - no `transmission` on the parcel: it renders the whole scene a second time every frame
+  // - at most 60 frames per second, also on 120/144 Hz screens
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+  const MAX_RATIO = Math.min(devicePixelRatio, 1);
+  let ratio = MAX_RATIO;
+  renderer.setPixelRatio(ratio);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 0.9;
 
@@ -61,7 +68,7 @@ export function mountHeroScene(canvas: HTMLCanvasElement): HeroScene {
   const parcel = new THREE.Group();
   rig.add(parcel);
   const boxMat = new THREE.MeshPhysicalMaterial({
-    color: '#7c5cff', roughness: 0.16, metalness: 0.05, transmission: 0.3, thickness: 1.2,
+    color: '#7c5cff', roughness: 0.16, metalness: 0.05,
     clearcoat: 1, clearcoatRoughness: 0.08, iridescence: 0.9, iridescenceIOR: 1.35,
     emissive: '#2b1470', emissiveIntensity: 0.2,
   });
@@ -117,7 +124,7 @@ export function mountHeroScene(canvas: HTMLCanvasElement): HeroScene {
     g.add(ring);
     for (let i = 0; i < cfg.count; i++) {
       const col = new THREE.Color(palette[(i + ri * 2) % palette.length]);
-      const mat = new THREE.MeshPhysicalMaterial({ color: col, roughness: 0.22, metalness: 0.1, clearcoat: 1, emissive: col, emissiveIntensity: 0.18 });
+      const mat = new THREE.MeshStandardMaterial({ color: col, roughness: 0.22, metalness: 0.1, emissive: col, emissiveIntensity: 0.18 });
       const mesh = new THREE.Mesh(shapes[(i + ri * 3) % shapes.length](), mat);
       g.add(mesh);
       orbiters.push({ mesh, r: cfg.r, a: (i / cfg.count) * Math.PI * 2 + ri, speed: cfg.speed, spin: new THREE.Vector3(Math.random(), Math.random(), Math.random()).multiplyScalar(1.4) });
@@ -170,12 +177,19 @@ export function mountHeroScene(canvas: HTMLCanvasElement): HeroScene {
   const mouse = new THREE.Vector2(), mouseS = new THREE.Vector2();
   let spinVel = 0, scroll = 0, scrollS = 0, hovered = false;
   const ray = new THREE.Raycaster();
+  const pointer = new THREE.Vector2();
+  let pointerDirty = false;
   const onMove = (e: PointerEvent) => {
     mouse.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
     const r = canvas.getBoundingClientRect();
-    ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
-    hovered = ray.intersectObject(parcel, true).length > 0;
-    canvas.style.cursor = hovered ? 'pointer' : '';
+    pointer.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    pointerDirty = true; // hit-tested in the next frame, not on every pointer event
+  };
+  const hitTest = () => {
+    pointerDirty = false;
+    ray.setFromCamera(pointer, camera);
+    const hit = ray.intersectObject(parcel, true).length > 0;
+    if (hit !== hovered) { hovered = hit; canvas.style.cursor = hovered ? 'pointer' : ''; }
   };
   const onClick = () => { if (hovered) spinVel += 9; };
   addEventListener('pointermove', onMove);
@@ -184,6 +198,8 @@ export function mountHeroScene(canvas: HTMLCanvasElement): HeroScene {
   const resize = () => {
     const w = canvas.clientWidth, h = canvas.clientHeight;
     if (!w || !h) return;
+    renderer.setPixelRatio(ratio);
+    composer.setPixelRatio(ratio);
     renderer.setSize(w, h, false);
     composer.setSize(w, h);
     camera.aspect = w / h;
@@ -208,9 +224,18 @@ export function mountHeroScene(canvas: HTMLCanvasElement): HeroScene {
   const clock = new THREE.Clock();
   let raf = 0;
   const tmp = new THREE.Vector3();
-  const loop = () => {
+  let lastFrame = 0, slowFrames = 0, fastFrames = 0;
+  const loop = (now: number) => {
     raf = requestAnimationFrame(loop);
     if (!running) { clock.getDelta(); return; }
+    if (now - lastFrame < 15) return; // 60 fps cap (a 144 Hz screen would otherwise draw this 144 times a second)
+    const gap = lastFrame ? now - lastFrame : 16.7;
+    lastFrame = now;
+    // adaptive quality: lower the resolution when frames keep running long, raise it again when there's room
+    if (gap > 28) { slowFrames++; fastFrames = 0; } else if (gap < 18) { fastFrames++; slowFrames = 0; }
+    if (slowFrames > 20 && ratio > 0.6) { ratio = Math.max(0.6, ratio - 0.15); slowFrames = 0; resize(); }
+    else if (fastFrames > 240 && ratio < MAX_RATIO) { ratio = Math.min(MAX_RATIO, ratio + 0.1); fastFrames = 0; resize(); }
+    if (pointerDirty) hitTest();
     const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
     mouseS.lerp(mouse, 1 - Math.exp(-dt * 3));
     scrollS += (scroll - scrollS) * (1 - Math.exp(-dt * 6));
@@ -246,7 +271,7 @@ export function mountHeroScene(canvas: HTMLCanvasElement): HeroScene {
 
     composer.render();
   };
-  loop();
+  raf = requestAnimationFrame(loop);
 
   return {
     setScroll: (p) => { scroll = p; },
