@@ -5,13 +5,19 @@ There is no login in this demo: the UI sends the chosen profile in the `X-User-I
 (orders, cart, escalations, attachments) and every agent tool reads the same user without it being
 passed around, and two requests for different users running at the same time never see each other's
 data. Without the header the request is for DEFAULT_USER_ID (Alex, the original demo customer).
+
+The profiles live in data/customers.xlsx (sheet "customers"), seeded from PROFILES below. The app
+reads them from there (again only when the file changes, so edits made in Excel show up without a
+restart), and PATCH /api/users/me saves a customer's changes back to it.
 """
 
+import threading
 from collections.abc import Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
+from datetime import datetime
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
@@ -29,6 +35,15 @@ class Profile(BaseModel):
     avatar: str  # an emoji, shown in the UI's profile menu
 
 
+class ProfileUpdate(BaseModel):
+    """What a customer can change. Not the email: it links them to their orders and tickets."""
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    name: str | None = Field(None, min_length=1, max_length=80)
+    city: str | None = Field(None, min_length=1, max_length=60)
+    address: str | None = Field(None, min_length=1, max_length=160)
+
+
+# The sample customers: written to customers.xlsx when it's created (seed.py), and used before it exists.
 PROFILES: list[Profile] = [
     Profile(user_id="u01", name="Alex", email="alex@example.com", city="London",
             address="221B Baker Street, London", avatar="🧑"),
@@ -51,15 +66,68 @@ PROFILES: list[Profile] = [
     Profile(user_id="u10", name="Aisha Khan", email="aisha@example.com", city="Dubai",
             address="12 Sheikh Zayed Road, Dubai", avatar="👩‍🦱"),
 ]
-_BY_ID = {p.user_id: p for p in PROFILES}
+_cache: dict[str, tuple[tuple[int, int], dict[str, Profile]]] = {}  # path -> (file version, profiles)
+_cache_lock = threading.Lock()
+
+
+def _by_id() -> dict[str, Profile]:
+    """user_id -> profile, from customers.xlsx; read again only when the file changes."""
+    from app.storage.stores import customers_store  # storage imports config; keep users.py light
+
+    store = customers_store()
+    try:
+        stat = store.path.stat()
+    except FileNotFoundError:  # not seeded yet (first start, some tests)
+        return {p.user_id: p for p in PROFILES}
+    version = (stat.st_mtime_ns, stat.st_size)
+    key = str(store.path)
+    with _cache_lock:
+        hit = _cache.get(key)
+        if hit and hit[0] == version:
+            return hit[1]
+        with store.transaction() as tx:
+            rows = tx.table("customers").all()
+        profiles = {}
+        for r in rows:  # a row without an ID or email (e.g. half-typed in Excel) is skipped
+            if r.get("user_id") and r.get("email"):
+                values = {f: str(r.get(f) or "").strip() for f in Profile.model_fields}
+                values["user_id"] = values["user_id"].lower()
+                profiles[values["user_id"]] = Profile(**values)
+        _cache[key] = (version, profiles)
+        return profiles
+
+
+def profiles() -> list[Profile]:
+    """Every customer profile, in sheet order."""
+    return list(_by_id().values())
 
 
 def get_profile(user_id: str) -> Profile | None:
-    return _BY_ID.get(user_id.strip().lower())
+    return _by_id().get(user_id.strip().lower())
 
 
 def default_profile() -> Profile:
-    return _BY_ID.get(get_settings().default_user_id, PROFILES[0])
+    by_id = _by_id()
+    return by_id.get(get_settings().default_user_id) or next(iter(by_id.values()), PROFILES[0])
+
+
+def update_profile(user_id: str, changes: ProfileUpdate) -> Profile:
+    """Save a customer's changes to customers.xlsx and return the updated profile."""
+    from app.errors import NotFoundError
+    from app.storage.stores import customers_store
+
+    values = changes.model_dump(exclude_none=True)
+    with customers_store().transaction() as tx:
+        table = tx.table("customers")
+        if not table.first(user_id=user_id):
+            raise NotFoundError(f"Customer {user_id} not found.")
+        if values:
+            table.update({"user_id": user_id}, {**values, "updated_at": datetime.now().isoformat(timespec="seconds")})
+    with _cache_lock:
+        _cache.clear()  # read the saved file next time, even if its timestamp didn't move
+    profile = get_profile(user_id)
+    assert profile is not None
+    return profile
 
 
 _current: ContextVar[Profile | None] = ContextVar("current_user", default=None)
@@ -94,7 +162,7 @@ class UserContextMiddleware:
         raw = next((v.decode("latin-1") for k, v in scope["headers"] if k == USER_HEADER.encode()), "").strip()
         profile = get_profile(raw) if raw else default_profile()
         if profile is None:
-            known = ", ".join(_BY_ID)
+            known = ", ".join(_by_id())
             await JSONResponse({"detail": f"Unknown user '{raw}'. Use one of: {known}"}, status_code=400)(scope, receive, send)
             return
         with use_user(profile):

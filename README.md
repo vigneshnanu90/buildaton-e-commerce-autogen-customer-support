@@ -46,6 +46,24 @@ What keeps it down:
 - **Stable prompt prefix:** the fixed instructions come first and the per-customer, per-day context last, so OpenAI's prompt cache can reuse the long part.
 - **Shorter history:** the last 6 exchanges (`CHAT_HISTORY_TURNS`).
 
+## Data in Excel
+
+Everything the store knows is kept in Excel workbooks in `backend/data/`, and every customer action updates them right away:
+
+| Action (UI, chat or API) | Workbook · sheet | What happens |
+|---|---|---|
+| The 10 customer profiles | `customers.xlsx` · `customers` | Seeded on first start; the app reads profiles from here. A row added in Excel is a working profile without a restart. |
+| Profile change (`PATCH /api/users/me`) | `customers.xlsx` · `customers` | Name, city or address updated, with `updated_at` (the email is fixed) |
+| Add a product to the cart | `cart.xlsx` · `cart` | A row is **added** for that customer (`user_id`) |
+| Change the quantity / remove from the cart | `cart.xlsx` · `cart` | The row is updated / **deleted** |
+| Any cart change | `cart.xlsx` · `cart_log` | One history row (add, update, remove, clear) |
+| Place an order | `orders.xlsx` · `orders`, `order_events` | The order and its timeline are added |
+| Cancel an order | `orders.xlsx` · `orders` | Status set to `cancelled` (the record is kept) |
+| Remove an order ("delete my order NV…") | `orders.xlsx` · `orders`, `order_events` | The order's rows are **deleted** |
+| Escalate to a human / refused message | `escalations.xlsx`, `safety_log.xlsx` | A ticket / a masked log row |
+
+`backend/tests/test_customers.py` checks these by opening the .xlsx files themselves.
+
 ## MCP servers
 
 The agents' tools are also offered as two [Model Context Protocol](https://modelcontextprotocol.io) servers. Any MCP client can use them: Claude Desktop, Cursor, the MCP Inspector, or another agent framework.
@@ -68,7 +86,7 @@ The sample orders are written as of Dec 6, 2026. On startup, and hourly while th
 
 ```
 frontend/   Next.js 16 UI (chat, orders, cart, FAQs, escalation). See frontend/README.md
-backend/    FastAPI + CrewAI agents on xlsx + a FAQ vector store (RAG). See backend/README.md
+backend/    FastAPI + CrewAI agents on xlsx (customers, orders, cart, tickets) + a FAQ vector store (RAG). See backend/README.md
 e2e/        Playwright end-to-end tests (UI + API + live agents). Results: TEST_REPORT.md
 docs/       architecture diagram and the backend end-to-end demo guide
 ```
@@ -112,7 +130,7 @@ To point the UI at the API, create `frontend/.env.local` with `NEXT_PUBLIC_USE_M
   npm run report           # regenerates TEST_REPORT.md
   ```
 
-- **Latest run (Dec 8, 2026):** 165/165 pytest (including streaming, concurrent token counting and the MCP servers); ruff and mypy clean. Last full Playwright run: 139/139 (api, live agents, ui) at commit `12a40cf`; since then the `api` project (now with the streaming endpoint) passes in CI and the new mocked-stream UI test passes locally. The suite runs with `QUICK_ORDER_STATUS=false` so its "Where is order NV…?" cases test the agents; the instant answer is covered by `backend/tests/test_tokens.py`.
+- **Latest run (Dec 8, 2026):** 175/175 pytest (including streaming, concurrent token counting, the MCP servers and the Excel writes); ruff and mypy clean. Last full Playwright run: 139/139 (api, live agents, ui) at commit `12a40cf`; since then the `api` project (now with the streaming endpoint) passes in CI and the new mocked-stream UI test passes locally. The suite runs with `QUICK_ORDER_STATUS=false` so its "Where is order NV…?" cases test the agents; the instant answer is covered by `backend/tests/test_tokens.py`.
 - **Backend unit/integration tests:** `cd backend && pytest` (no API key needed; the agent tests replay scripted model replies).
 - **Backend lint and types:** `cd backend && pip install -r requirements-dev.txt && ruff check . && mypy`.
 - **CI:** [.github/workflows/ci.yml](.github/workflows/ci.yml) runs on every push and pull request: ruff, mypy and pytest for the backend, frontend lint and build, and the Playwright `api` project. None of them needs an OpenAI key. The live-agent and UI projects need the key, so run them locally.

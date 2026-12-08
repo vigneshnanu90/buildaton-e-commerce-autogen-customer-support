@@ -32,7 +32,7 @@ backend/
     middleware.py      X-Request-ID and per-user rate limits (chat, uploads)
     config.py          settings from env / .env
     errors.py          NotFoundError, ConflictError (+ OutOfStockError, DuplicateEscalationError), InvalidUploadError, ...
-    users.py           the 10 test profiles and the per-request current user (ContextVar)
+    users.py           customer profiles from customers.xlsx (seeded with 10) and the per-request current user (ContextVar)
     mcp_server.py      the agent tools as MCP servers ("orders", "support") for outside MCP clients
     seed.py            sample data: orders and carts for every profile (Alex's match the UI's mock data)
     catalog_seed.py    the 200-product catalog (brands, product types, stock)
@@ -46,6 +46,7 @@ backend/
                        usage.py (tokens per request), rules_router.py
     routers/           HTTP layer only
   data/
+    customers.xlsx     sheet: customers (the 10 profiles: name, email, city, address; edits are saved here)
     orders.xlsx        sheets: orders · order_events (timeline) · catalog (200 products with brand and stock)
     cart.xlsx          sheets: cart (current items, one cart per profile) · cart_log (append-only history)
     escalations.xlsx   sheets: tickets · attachments (files uploaded in chat)
@@ -76,7 +77,7 @@ Every route acts for one of the 10 test profiles: send `X-User-Id: u01` … `u10
 | GET | `/api/cart` | | `Cart` | Order · cart.xlsx |
 | POST | `/api/cart/items` | `{product_id, quantity}` | `Cart` (201) | **appends** a row (or raises the quantity); 409 + `substitutes` if out of stock |
 | PUT | `/api/cart/items/{item_id}` | `{quantity}` | `Cart` | quantity 0 removes the item |
-| DELETE | `/api/cart/items/{item_id}` | | `Cart` | |
+| DELETE | `/api/cart/items/{item_id}` | | `Cart` | **deletes** the row |
 | DELETE | `/api/cart` | | `Cart` | empties the cart |
 | GET | `/api/catalog` | `?q=&category=&in_stock=` | `Product[]` | catalog sheet (200 products) |
 | GET | `/api/catalog/{product_id}` | | `Product` | |
@@ -90,8 +91,9 @@ Every route acts for one of the 10 test profiles: send `X-User-Id: u01` … `u10
 | GET | `/api/escalations/{ticket_id}` | | `EscalationTicket` | escalations.xlsx |
 | POST | `/api/attachments` | multipart `file` (+ `conversation_id`) | `Attachment` (201) | PNG / JPG / PDF, max 5 MB (413 / 415 / 400) |
 | GET | `/api/attachments/{attachment_id}` | | the file | own files only |
-| GET | `/api/users` | | `Profile[]` | the 10 test profiles |
+| GET | `/api/users` | | `Profile[]` | the profiles in customers.xlsx |
 | GET | `/api/users/me` | | `Profile` | the profile of `X-User-Id` |
+| PATCH | `/api/users/me` | any of `{name, city, address}` | `Profile` | saved to customers.xlsx; the email can't change (422) |
 | GET | `/api/safety/log` | `?limit=50` | `BlockedMessage[]` | your refused chat messages (masked) |
 | GET | `/health` | | `{status: "ok"}` | liveness |
 | GET | `/api/health` | | `{status, checks, faq, chat_engine, model, gmail, ...}` | readiness: each workbook readable, FAQ index built; `degraded` names the failing check |
@@ -111,6 +113,7 @@ All data is in `backend/data/` (or `DATA_DIR`). You can open the workbooks in Ex
 
 | File · sheet | Columns | Written by |
 |---|---|---|
+| `customers.xlsx` · `customers` | user_id, name, email, city, address, avatar, created_at, updated_at | seed; `PATCH /api/users/me`; rows added in Excel work at once |
 | `orders.xlsx` · `orders` | order_id, customer_email, product_id, product_name, product_image, product_description, quantity, unit_price, total, currency, ordered_at, status, eta, shipping_address, payment_method, payment_status, carrier, tracking_number, updated_at | place / update / cancel / delete order |
 | `orders.xlsx` · `order_events` | order_id, status, label, at, estimated (the timeline) | status changes |
 | `orders.xlsx` · `catalog` | product_id, name, image, price, category, description, brand, product_type, stock | seed only |
@@ -138,7 +141,7 @@ Workbooks from an older version get the new columns added automatically (empty f
 
 ## Test profiles, attachments, safety gate
 
-**Profiles and isolation.** [app/users.py](app/users.py) defines 10 test customers. `UserContextMiddleware` reads `X-User-Id` once per request and puts the profile in a `ContextVar`; every service reads it from there, so a route can't forget to filter. Another profile's order, cart item, ticket or file is a 404, exactly like an unknown ID. The agents get the profile in their context, and each tool runs in a copy of the request's context, so a tool that CrewAI calls from a worker thread still acts for the right user. Chat memory is keyed by `user_id:conversation_id`.
+**Profiles and isolation.** The customers are rows of `customers.xlsx` (seeded with 10 from [app/users.py](app/users.py)). The app re-reads the sheet only when the file changes, so a customer added or edited in Excel works without a restart, and `PATCH /api/users/me` saves a customer's name, city or address back to it. The email is fixed, because it links the customer to their orders and tickets. `UserContextMiddleware` reads `X-User-Id` once per request and puts the profile in a `ContextVar`; every service reads it from there, so a route can't forget to filter. Another profile's order, cart item, ticket or file is a 404, exactly like an unknown ID. The agents get the profile in their context, and each tool runs in a copy of the request's context, so a tool that CrewAI calls from a worker thread still acts for the right user. Chat memory is keyed by `user_id:conversation_id`.
 
 **Attachments.** `POST /api/attachments` takes one PNG, JPG or PDF up to 5 MB (`UPLOAD_MAX_MB`). The type is checked from the file's first bytes as well as its name, so a renamed file is refused (415). Send the returned `attachment_id`s with a chat message (max 3). The agents are told what was attached (they can't open the files), and an escalation from that conversation, by form or by the agent's `escalate_to_human`, attaches the files to the Gmail message and lists them on the ticket.
 

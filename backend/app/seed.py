@@ -9,7 +9,7 @@ from app.catalog_seed import CATALOG
 from app.config import Settings, get_settings
 from app.faq_seed import FAQ_DOCS
 from app.schemas.orders import STATUS_LABEL, STATUS_RANK
-from app.storage.stores import cart_store, escalations_store, orders_store, safety_store
+from app.storage.stores import cart_store, customers_store, escalations_store, orders_store, safety_store
 from app.users import PROFILES
 
 ALEX = PROFILES[0]
@@ -231,12 +231,19 @@ def _upgrade() -> list[str]:
     return written
 
 
+def _customers() -> list[dict]:
+    """The sample customer profiles as rows of customers.xlsx."""
+    now = datetime.now().isoformat(timespec="seconds")
+    return [{**p.model_dump(), "created_at": now, "updated_at": now} for p in PROFILES]
+
+
 def ensure_data(reset: bool = False) -> list[str]:
     """Create any missing data file with sample data (or rebuild all of them with reset=True).
     Returns the names of the files written."""
     settings = get_settings()
     written = []
     for store, seed in (
+        (customers_store(), {"customers": _customers()}),
         (orders_store(), {"orders": ORDERS, "order_events": ORDER_EVENTS, "catalog": CATALOG}),
         (cart_store(), {"cart": CART}),
         (escalations_store(), {}),
