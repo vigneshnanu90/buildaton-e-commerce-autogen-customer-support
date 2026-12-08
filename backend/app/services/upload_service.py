@@ -8,8 +8,8 @@ conversation carry the files (escalation_service).
 """
 
 from collections.abc import Callable
-from datetime import timedelta
 from dataclasses import dataclass
+from datetime import timedelta
 from pathlib import Path
 
 from app.config import get_settings
@@ -144,6 +144,7 @@ def purge_unsent(older_than_hours: int | None = None) -> int:
     if hours <= 0 or not escalations_store().exists():
         return 0
     cutoff = parse_iso(now_iso(timedelta(hours=-hours)))
+    assert cutoff is not None
     folder = get_settings().uploads_dir
     removed = 0
     with escalations_store().transaction() as tx:

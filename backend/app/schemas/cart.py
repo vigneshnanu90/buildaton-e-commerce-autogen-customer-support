@@ -12,7 +12,7 @@ class Product(BaseModel):
     product_type: str | None = None  # e.g. "headphones": substitutes are the same type from another brand
     stock: int | None = None         # units available; 0 = out of stock (None = not tracked)
 
-    @computed_field
+    @computed_field  # type: ignore[prop-decorator]
     @property
     def in_stock(self) -> bool:
         return self.stock is None or self.stock > 0

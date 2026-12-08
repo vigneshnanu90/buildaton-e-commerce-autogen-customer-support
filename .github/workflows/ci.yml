@@ -1,5 +1,5 @@
 # Runs on every push and pull request. No OpenAI key and no Gmail: the backend tests use scripted LLMs
-# and offline embeddings, and the API e2e tests only reach /api/chat for checks that run before the agents
+# and offline embeddings, and the API e2e tests only reach /api/chat and /api/chat/stream for checks that run before the agents
 # (validation, safety gate); the two FAQ tests that check meaning-based search skip themselves without
 # OpenAI embeddings. The live-agent and UI e2e projects need OPENAI_API_KEY: run them locally
 # (npm test in e2e/) or add a manual workflow with the key as a secret.
@@ -20,7 +20,7 @@ env:
 
 jobs:
   backend:
-    name: Backend (pytest)
+    name: Backend (ruff + mypy + pytest)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -31,8 +31,14 @@ jobs:
         with:
           python-version: "3.13"
           cache: pip
-          cache-dependency-path: backend/requirements.txt
-      - run: pip install -r requirements.txt
+          cache-dependency-path: |
+            backend/requirements.txt
+            backend/requirements-dev.txt
+      - run: pip install -r requirements-dev.txt
+      - name: Lint (ruff)
+        run: ruff check . --output-format=github
+      - name: Type check (mypy)
+        run: mypy
       - run: python -m pytest -q
 
   frontend:

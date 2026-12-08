@@ -53,6 +53,7 @@ class RequestIdMiddleware:
 # path -> (settings field with the per-minute limit, what the customer is told)
 LIMITED = {
     "/api/chat": ("rate_limit_chat_per_min", "messages"),
+    "/api/chat/stream": ("rate_limit_chat_per_min", "messages"),
     "/api/attachments": ("rate_limit_uploads_per_min", "uploads"),
 }
 
@@ -84,7 +85,7 @@ class RateLimitMiddleware:
             limit = getattr(get_settings(), field)
             if limit > 0:
                 client = (scope.get("client") or ("?", 0))[0]
-                wait = self._allow((scope["path"], _header(scope, USER_HEADER) or "default", client), limit)
+                wait = self._allow((field, _header(scope, USER_HEADER) or "default", client), limit)
                 if wait:
                     seconds = max(1, int(wait + 0.999))
                     await JSONResponse(

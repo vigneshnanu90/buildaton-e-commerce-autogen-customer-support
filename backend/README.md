@@ -20,6 +20,7 @@ uvicorn app.main:app --reload --port 8000
 
 - Swagger UI: http://localhost:8000/docs (try every route here)
 - If a data file is missing on startup, it is created with sample data. To rebuild all files: `python scripts/seed_data.py --reset`
+- Lint and types: `pip install -r requirements-dev.txt`, then `ruff check .` and `mypy` (settings in [pyproject.toml](pyproject.toml); CI runs both).
 - Tests: `pytest`. They use a temporary copy of the data and never touch `data/`. End-to-end tests (UI + API + live agents) are in [../e2e](../e2e/); results in [TEST_REPORT.md](../TEST_REPORT.md). See "End-to-end tests" below.
 
 ## Structure
@@ -39,7 +40,8 @@ backend/
     services/          orders, cart, catalog (search, substitutes), faq, escalation (dedupe, attachments), upload,
                        safety (the gate), chat (gate, then agents or rules)
     rag/               embeddings.py (OpenAI / offline hash), vector_store.py (ChromaDB vectors + BM25, hybrid search)
-    agents/            crew.py (CrewAI agents + prompts + SupportFlow), tools.py, runner.py (run → ChatResponse), rules_router.py
+    agents/            crew/ (prompts, run log, agents, SupportFlow), tools/ (orders, cart, support, common),
+                       runner.py (run → ChatResponse), streaming.py (live reply text), rules_router.py
     routers/           HTTP layer only
   data/
     orders.xlsx        sheets: orders · order_events (timeline) · catalog (200 products with brand and stock)
@@ -62,6 +64,7 @@ Every route acts for one of the 10 test profiles: send `X-User-Id: u01` … `u10
 | Method | Route | Body / query | Returns | Agent · source |
 |---|---|---|---|---|
 | POST | `/api/chat` | `{conversation_id, message, attachment_ids?}` | `ChatResponse` | safety gate, then CrewAI crew (Managing → Order / Support) |
+| POST | `/api/chat/stream` | same as `/api/chat` | Server-Sent Events: `step` (agent turn, tool call, handoff), `delta` (reply text as it's written), then `done` (`ChatResponse`) or `error` | same pipeline, streamed |
 | GET | `/api/chat/engine` | | `{engine, model}` | `agents` or `rules` |
 | GET | `/api/orders` | `?email=` | `Order[]` newest first | Order · orders.xlsx |
 | GET | `/api/orders/{order_id}` | | `Order` | Order · orders.xlsx |
@@ -187,15 +190,16 @@ safety gate ──► Managing Agent ──┬─► Order Agent   tools: get_or
                                  └─► Support Agent tools: search_faqs, record_answer, show_escalation_form, escalate_to_human
 ```
 
-- **Crew:** CrewAI 1.15.50 with three `Agent`s (role, goal, backstory = the prompt) on OpenAI, defined in [app/agents/crew.py](app/agents/crew.py). Each agent turn is a `Crew` with one `Task` (the conversation and the new message). A CrewAI `Flow` (`SupportFlow`) runs the turns: `receive_message` → `route` (router) → `managing_turn` / `order_turn` / `support_turn` → `route` → … → `finish`.
+- **Crew:** CrewAI 1.15.50 with three `Agent`s (role, goal, backstory = the prompt) on OpenAI, defined in [app/agents/crew/](app/agents/crew/) (`prompts.py`, `agents.py`, `flow.py`, `runlog.py`). Each agent turn is a `Crew` with one `Task` (the conversation and the new message). A CrewAI `Flow` (`SupportFlow`) runs the turns: `receive_message` → `route` (router) → `managing_turn` / `order_turn` / `support_turn` → `route` → … → `finish`.
 - **Routing:** every message starts at the Managing Agent. It either answers small talk itself, or hands off by calling `transfer_to_order_agent` or `transfer_to_support_agent`. Transfer tools are CrewAI tools with `result_as_answer=True`, so the call ends that agent's turn and the flow's router starts the agent it named. The specialist calls its tools and writes the reply. If a request belongs to the other specialist, the specialist hands it over. The run stops at the first text reply (at most 6 agent turns per message). Agents have `allow_delegation=False` (routing is only through the transfer tools) and `cache=False` (a repeated "add it again" really adds again).
 - **Earlier version:** the agents were first built with AutoGen 0.7.5 (a `Swarm` with handoffs). That code is kept on the git branch [`backup/autogen-implementation`](https://github.com/vigneshnanu90/buildaton-e-commerce-autogen-customer-support/tree/backup/autogen-implementation); the behaviour, prompts, tools and API response are the same.
 - **Off-topic and follow-ups:** questions unrelated to shopping ("what's the capital of France?") are declined by the Managing Agent and never reach the FAQ knowledge base. Short follow-ups that ask for an action ("remove it", "cancel it") go back to the specialist of the previous turn.
 - **Changes only through tools:** the Order Agent must call the tool for every cart or order change in that turn, resolves "it" from the conversation, and never says something was added, removed, cancelled or deleted unless a tool call succeeded. The Managing Agent never claims an action itself.
-- **Tools:** the tools in [app/agents/tools.py](app/agents/tools.py) call the same services as the REST routes. For example, `add_to_cart` appends to `cart.xlsx` exactly like `POST /api/cart/items`.
+- **Tools:** the tools in [app/agents/tools/](app/agents/tools/) (`orders.py`, `cart.py`, `support.py`) call the same services as the REST routes. For example, `add_to_cart` appends to `cart.xlsx` exactly like `POST /api/cart/items`.
 - **Order questions:** with an order ID the Order Agent calls `get_order`; without one it calls `find_orders`, which searches `orders.xlsx` by product, description, carrier, tracking number or payment method, filtered by order and payment status ("my headphones order", "orders on the way", "payment problems"). It answers from the row: status, ETA, product description, payment method and status, carrier and tracking number.
 - **Stock and duplicates:** an out-of-stock error from `add_to_cart` / `place_order` carries substitutes, which become a products card; the Order Agent offers them and adds one only when the customer picks it. `show_escalation_form` checks for an open ticket on the same order first and returns it instead of a form; the Support Agent then gives that ticket number.
 - **UI cards:** every tool call is written to a run log; [app/agents/runner.py](app/agents/runner.py) turns the tool results into the UI's cards (order, cart, FAQ, escalation, products). It fills `agent` and `tool`, which the UI uses for its "Behind the reply" trace. It also adds `route` (which agents took part) and `engine`.
+- **Streaming (`POST /api/chat/stream`):** the same pipeline, reported as Server-Sent Events while it runs. Every agent turn, tool call and handoff is a `step` event (the UI's Live Route follows them), and the reply text arrives as `delta` events: the streaming LLM (`stream=True`) emits each chunk on CrewAI's event bus, and [app/agents/streaming.py](app/agents/streaming.py) passes it to the request whose agents made the call. The last event is `done` with the full `ChatResponse` (cards, route, usage), which replaces the streamed draft. The safety gate and attachment checks run before the stream starts, so a bad request is still a plain 404 / 422. The UI uses this endpoint; `POST /api/chat` is unchanged.
 - **Memory:** the last 10 exchanges of each profile's `conversation_id` are kept in memory and passed in as context. They're lost when the server restarts.
 
 Enable it in `backend/.env`:
@@ -217,7 +221,7 @@ Check which one is active at `GET /api/chat/engine`.
 
 The tests in `tests/test_agents.py` run the real CrewAI agents, crews, flow, handoffs, tools and xlsx writes with `ScriptedLLM`, a CrewAI `BaseLLM` that replays scripted model replies (tool calls and texts), so they need no API key and cost nothing.
 
-CrewAI's anonymous telemetry and trace upload are switched off in `crew.py` (`CREWAI_DISABLE_TELEMETRY=true`, `CREWAI_TRACING_ENABLED=false`, unless set in the environment).
+CrewAI's anonymous telemetry and trace upload are switched off in `app/agents/crew/__init__.py` (`CREWAI_DISABLE_TELEMETRY=true`, `CREWAI_TRACING_ENABLED=false`, unless set in the environment).
 
 ## FAQ knowledge base (RAG)
 

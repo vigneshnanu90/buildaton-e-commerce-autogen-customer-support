@@ -25,7 +25,7 @@ from pathlib import Path
 
 from app.config import get_settings
 from app.errors import ConflictError, NotFoundError
-from app.rag.embeddings import get_embedder, keyword_tokens
+from app.rag.embeddings import Embedder, get_embedder, keyword_tokens
 from app.rag.vector_store import FaqVectorStore
 from app.schemas.faqs import Faq, FaqCreate, FaqSaveResult, KnowledgeStats
 from app.utils import now_iso, short_id
@@ -48,7 +48,8 @@ _STOPWORDS = {
 
 def _parse(path: Path) -> list[Faq]:
     learned = path.name == get_settings().learned_faqs_path.name
-    file_category, faqs = None, []
+    file_category: str | None = None
+    faqs: list[Faq] = []
     entry: dict | None = None
 
     def flush() -> None:
@@ -144,7 +145,7 @@ def _keyword_search(query: str, faqs: list[Faq]) -> list[Faq]:
 
 
 def semantic_search(query: str, k: int = 5, category: str | None = None, kind: str | None = None,
-                    mode: str | None = None) -> tuple[list[Faq], object]:
+                    mode: str | None = None) -> tuple[list[Faq], Embedder]:
     """Knowledge-base search (hybrid or dense, see RAG_RETRIEVAL). Returns (matches with similarity
     scores, embedder) so callers can apply its thresholds. kind="q" compares with FAQ questions only."""
     store = _store()

@@ -132,6 +132,7 @@ def test_second_turn_with_history_still_starts_at_managing(client):
 
 def test_relative_day():
     from datetime import date
+
     from app.utils import relative_day
     today = date(2026, 12, 6)
     assert relative_day("2026-12-07T20:00:00Z", today) == "Mon, Dec 7 (tomorrow)"
@@ -172,6 +173,7 @@ def test_find_orders_searches_the_workbook(client):
 
 def test_delete_order_removes_the_rows(client):
     from openpyxl import load_workbook
+
     from app.config import get_settings
 
     res = run("Please delete order NV512985 from my order history", [
@@ -188,6 +190,7 @@ def test_delete_order_removes_the_rows(client):
 
 def test_cart_add_appends_row_and_remove_deletes_it(client):
     from openpyxl import load_workbook
+
     from app.config import get_settings
 
     def cart_rows():

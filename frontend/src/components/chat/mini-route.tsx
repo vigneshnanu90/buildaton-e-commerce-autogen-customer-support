@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import { BookOpen, Bot, Database, Mail, Package, ShieldCheck, ShieldAlert, ShoppingCart, User, Workflow } from "lucide-react";
 import { useChat } from "@/components/providers";
-import { HOP_MS, PENDING_ROUTE, routeOf, type RouteNode } from "@/lib/route";
+import { HOP_MS, routeOf, type RouteNode } from "@/lib/route";
 import { routeRunKey, useRouteHops } from "@/lib/use-route-hops";
 
 type Slot = { key: string; label: string; icon: React.ComponentType<{ className?: string }>; node?: RouteNode; tone: string };
@@ -31,10 +31,10 @@ const TONE: Record<string, string> = {
  * so nothing on the page has to scroll to show it.
  */
 export function MiniRoute() {
-  const { messages, pending } = useChat();
+  const { messages, pending, liveRoute } = useChat();
   const last = useMemo(() => [...messages].reverse().find((m) => m.role === "assistant"), [messages]);
   const asked = messages.some((m) => m.role === "user");
-  const path = useMemo(() => (pending ? PENDING_ROUTE : asked ? routeOf(last) : []), [pending, asked, last]);
+  const path = useMemo(() => (pending ? liveRoute : asked ? routeOf(last) : []), [pending, liveRoute, asked, last]);
   const blocked = !pending && asked && !!last?.safety;
 
   const specialist = path.find((n) => SPECIALIST[n]);

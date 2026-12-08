@@ -3,7 +3,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { api } from "@/lib/api";
 import { uid } from "@/lib/format";
-import type { Cart, ChatMessage, Profile, UploadedFile } from "@/lib/types";
+import type { Cart, ChatMessage, ChatStreamEvent, Profile, UploadedFile } from "@/lib/types";
+import { liveRouteOf, PENDING_ROUTE, type RouteNode } from "@/lib/route";
 import { PROFILES } from "@/lib/mock-data";
 import { DEFAULT_USER_ID, getUserId, setUserId, subscribeUser } from "@/lib/session";
 
@@ -29,6 +30,8 @@ interface ChatCtx {
   conversationId: string;
   messages: ChatMessage[];
   pending: boolean;
+  draft: string;             // the reply text streamed so far (while pending)
+  liveRoute: RouteNode[];    // how far the message in flight has got (while pending)
   error: string | null;
   send: (text: string, files?: UploadedFile[]) => Promise<void>;
   files: UploadedFile[]; // everything attached in this conversation (goes with an escalation)
@@ -79,6 +82,8 @@ function UserScope({ user, children }: { user: Profile; children: React.ReactNod
   const [messages, setMessages] = useState<ChatMessage[]>(() => [greeting(firstName)]);
   const [files, setFiles] = useState<UploadedFile[]>([]);
   const [pending, setPending] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [steps, setSteps] = useState<ChatStreamEvent[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const busy = useRef(false);
@@ -94,9 +99,18 @@ function UserScope({ user, children }: { user: Profile; children: React.ReactNod
     setError(null);
     push({ role: "user", text: t, files: attached.length ? attached : undefined });
     setPending(true);
+    setDraft("");
+    setSteps([]);
     try {
-      const res = await api.sendMessage({ conversation_id: conversationId, message: t,
-        ...(attached.length ? { attachment_ids: attached.map((f) => f.attachment_id) } : {}) });
+      const res = await api.streamMessage({ conversation_id: conversationId, message: t,
+        ...(attached.length ? { attachment_ids: attached.map((f) => f.attachment_id) } : {}) },
+        (e) => {
+          if (e.type === "delta") setDraft((d) => d + e.text);
+          else {
+            setSteps((s) => [...s, e]);
+            setDraft(""); // text written before a tool call or handoff wasn't the reply
+          }
+        });
       if (attached.length) setFiles((prev) => [...prev, ...attached]);
       push({ role: "assistant", text: res.reply, agent: res.agent, tool: res.tool, attachments: res.attachments,
         suggestions: res.suggestions, safety: res.safety, usage: res.usage });
@@ -105,6 +119,8 @@ function UserScope({ user, children }: { user: Profile; children: React.ReactNod
       setError(e instanceof Error ? e.message : "Something went wrong. Please try again.");
     } finally {
       setPending(false);
+      setDraft("");
+      setSteps([]);
       busy.current = false;
     }
   }, [conversationId, push, refresh]);
@@ -116,8 +132,10 @@ function UserScope({ user, children }: { user: Profile; children: React.ReactNod
     setError(null);
   }, [firstName]);
 
-  const chat = useMemo(() => ({ conversationId, messages, pending, error, send, files, push, reset, drawerOpen, setDrawerOpen }),
-    [conversationId, messages, pending, error, send, files, push, reset, drawerOpen]);
+  // stable while only text streams in, so the route animation isn't restarted by every chunk
+  const liveRoute = useMemo(() => (steps.length ? liveRouteOf(steps) : PENDING_ROUTE), [steps]);
+  const chat = useMemo(() => ({ conversationId, messages, pending, draft, liveRoute, error, send, files, push, reset, drawerOpen, setDrawerOpen }),
+    [conversationId, messages, pending, draft, liveRoute, error, send, files, push, reset, drawerOpen]);
 
   return (
     <CartContext.Provider value={{ cart, count, setCart, refresh }}>

@@ -8,11 +8,20 @@
 Files attached to the message are checked to belong to the user and linked to the conversation; the
 agents are told about them, and an escalation from this conversation emails them to support.
 If the LLM call fails in CHAT_ENGINE=auto mode, the keyword router answers instead.
+
+POST /api/chat/stream runs the same pipeline and reports it as Server-Sent Events while it works:
+"step" (an agent turn, tool call or handoff), "delta" (reply text as the model writes it) and finally
+"done" (the full ChatResponse) or "error". Checks that reject a request (unknown attachment) run before
+the stream starts, so they still come back as plain HTTP errors.
 """
 
 import asyncio
+import json
 import logging
 import time
+from collections.abc import AsyncIterator, Callable
+from dataclasses import dataclass, field
+from typing import Any
 
 from app.agents import rules_router
 from app.config import get_settings
@@ -59,7 +68,19 @@ def _log_summary(req: ChatRequest, response: ChatResponse, started: float, fallb
     )
 
 
-async def handle_message(req: ChatRequest) -> ChatResponse:
+EventSink = Callable[[dict[str, Any]], None]
+
+
+@dataclass
+class Checked:
+    """A message that passed the request checks: refused by the safety gate, or with its files linked."""
+    started: float
+    refusal: ChatResponse | None = None
+    files: list[StoredFile] = field(default_factory=list)
+
+
+async def check(req: ChatRequest) -> Checked:
+    """Safety gate, then the attached files (404 if one isn't this customer's)."""
     settings = get_settings()
     started = time.perf_counter()
     if settings.safety_gate:
@@ -69,18 +90,65 @@ async def handle_message(req: ChatRequest) -> ChatResponse:
         if not verdict.ok:
             log.info("Safety gate refused a message: %s/%s", verdict.category, verdict.rule)
             safety_service.log_blocked(verdict, req.message, req.conversation_id)
-            response = _refusal(req, verdict)
-            _log_summary(req, response, started, fallback=False)
-            return response
-
+            return Checked(started, refusal=_refusal(req, verdict))
     files = upload_service.link_to_conversation(req.attachment_ids, req.conversation_id) if req.attachment_ids else []
-    response, fallback = await _answer(req, files)
-    response = response.model_copy(update={"files": [Attachment(**f.public()) for f in files]})
-    _log_summary(req, response, started, fallback)
+    return Checked(started, files=files)
+
+
+async def answer(req: ChatRequest, checked: Checked, on_event: EventSink | None = None) -> ChatResponse:
+    if checked.refusal:
+        _log_summary(req, checked.refusal, checked.started, fallback=False)
+        return checked.refusal
+    response, fallback = await _answer(req, checked.files, on_event)
+    response = response.model_copy(update={"files": [Attachment(**f.public()) for f in checked.files]})
+    _log_summary(req, response, checked.started, fallback)
     return response
 
 
-async def _answer(req: ChatRequest, files: list[StoredFile]) -> tuple[ChatResponse, bool]:
+async def handle_message(req: ChatRequest) -> ChatResponse:
+    return await answer(req, await check(req))
+
+
+def _sse(event: str, data: Any) -> str:
+    return f"event: {event}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
+
+
+async def stream_message(req: ChatRequest, checked: Checked) -> AsyncIterator[str]:
+    """The reply as Server-Sent Events. Agent tools and LLM chunks may report from worker threads, so
+    events go through a queue on this event loop."""
+    loop = asyncio.get_running_loop()
+    queue: asyncio.Queue[dict[str, Any]] = asyncio.Queue()
+
+    def emit(event: dict[str, Any]) -> None:
+        loop.call_soon_threadsafe(queue.put_nowait, event)
+
+    if not checked.refusal:
+        yield _sse("step", {"type": "step", "gate": "passed"})
+    # the answer keeps running if the client goes away, so the conversation history stays complete
+    task = asyncio.ensure_future(answer(req, checked, on_event=emit))
+    while not task.done():
+        getter = asyncio.ensure_future(queue.get())
+        await asyncio.wait({getter, task}, return_when=asyncio.FIRST_COMPLETED)
+        if getter.done():
+            event = getter.result()
+            yield _sse(event["type"], event)
+        else:
+            getter.cancel()
+    await asyncio.sleep(0)  # let events scheduled from other threads land in the queue
+    while not queue.empty():
+        event = queue.get_nowait()
+        yield _sse(event["type"], event)
+    try:
+        response = task.result()
+    except Exception:
+        log.exception("Streaming chat failed")
+        yield _sse("error", {"type": "error", "detail": "Sorry, something went wrong on our side. Please try again."})
+        return
+    yield _sse("done", response.model_dump(mode="json"))
+
+
+async def _answer(req: ChatRequest, files: list[StoredFile],
+                  on_event: EventSink | None = None) -> tuple[ChatResponse, bool]:
     """The reply, and whether the keyword router stood in for the agents (fallback)."""
     settings = get_settings()
     fallback = False
@@ -94,7 +162,7 @@ async def _answer(req: ChatRequest, files: list[StoredFile]) -> tuple[ChatRespon
                                        ("user", req.message), ("assistant", quick.reply))
             return quick, False
         try:
-            return await run_chat(req, note=attachment_note(files)), False
+            return await run_chat(req, note=attachment_note(files), on_event=on_event), False
         except Exception as e:
             if settings.chat_engine == "agents":
                 raise

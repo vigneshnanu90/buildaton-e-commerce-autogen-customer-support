@@ -1,7 +1,6 @@
 """FAQ RAG: vector search, learning new answers, and keeping the index in sync with the documents.
 Uses the offline hash embedder (conftest), so it needs no API key."""
 
-import asyncio
 import json
 
 from app.config import get_settings

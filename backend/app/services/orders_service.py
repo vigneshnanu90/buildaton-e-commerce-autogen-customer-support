@@ -8,12 +8,19 @@ see app/users.py): another customer's order ID is "not found", exactly like an u
 """
 
 import re
+from collections.abc import Sequence
 from datetime import timedelta
 
 from app.config import get_settings
 from app.errors import ConflictError, NotFoundError
 from app.schemas.orders import (
-    SHIPPED_STATUSES, STATUS_LABEL, STATUS_RANK, Order, OrderCreate, OrderEvent, OrderUpdate,
+    SHIPPED_STATUSES,
+    STATUS_LABEL,
+    STATUS_RANK,
+    Order,
+    OrderCreate,
+    OrderEvent,
+    OrderUpdate,
 )
 from app.services.catalog_service import ensure_available, get_product
 from app.storage.stores import orders_store
@@ -105,8 +112,8 @@ _SEARCH_FIELDS = ("order_id", "product_name", "product_description", "status", "
 _SKIP = {"the", "and", "for", "with", "order", "orders", "my", "your", "where", "what", "is", "are", "of"}
 
 
-def search_orders(email: str | None = None, query: str = "", status: str | list[str] | None = None,
-                  payment_status: str | list[str] | None = None) -> list[Order]:
+def search_orders(email: str | None = None, query: str = "", status: str | Sequence[str] | None = None,
+                  payment_status: str | Sequence[str] | None = None) -> list[Order]:
     """Search the orders sheet: filter by status / payment status, then rank by how many words of the
     query appear in the order (ID, product name and description, payment, carrier, tracking number)."""
     orders = list_orders(email)
@@ -152,7 +159,8 @@ def create_order(data: OrderCreate) -> Order:
             "order_id": order_id,
             "customer_email": current_user().email,  # always the signed-in profile
             "product_id": product.product_id, "product_name": product.name, "product_image": product.image,
-            "product_description": product.description, "quantity": data.quantity, "unit_price": product.price, "total": round(product.price * data.quantity, 2),
+            "product_description": product.description, "quantity": data.quantity, "unit_price": product.price,
+            "total": round(product.price * data.quantity, 2),
             "currency": settings.currency, "ordered_at": now, "status": "placed", "eta": eta,
             "shipping_address": data.shipping_address or current_user().address, "payment_method": data.payment_method,
             "payment_status": "pending" if "cash" in data.payment_method.lower() else "paid",

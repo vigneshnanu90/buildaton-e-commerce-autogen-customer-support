@@ -18,7 +18,11 @@ from fastapi.responses import JSONResponse
 from app import sample_dates, seed
 from app.config import get_settings
 from app.errors import (
-    ConflictError, DetailedConflictError, InvalidUploadError, NotFoundError, StoreUnavailableError,
+    ConflictError,
+    DetailedConflictError,
+    InvalidUploadError,
+    NotFoundError,
+    StoreUnavailableError,
 )
 from app.middleware import RateLimitMiddleware, RequestIdMiddleware
 from app.routers import attachments, cart, chat, escalations, faqs, orders, safety, users
@@ -107,8 +111,8 @@ async def _bad_upload(_: Request, exc: InvalidUploadError) -> JSONResponse:
     return JSONResponse(status_code=exc.status, content={"detail": str(exc)})
 
 
-app.add_exception_handler(DetailedConflictError, _detailed_conflict)
-app.add_exception_handler(InvalidUploadError, _bad_upload)
+app.add_exception_handler(DetailedConflictError, _detailed_conflict)  # type: ignore[arg-type]
+app.add_exception_handler(InvalidUploadError, _bad_upload)  # type: ignore[arg-type]
 app.add_exception_handler(NotFoundError, _error(404))
 app.add_exception_handler(ConflictError, _error(409))
 app.add_exception_handler(StoreUnavailableError, _error(503))

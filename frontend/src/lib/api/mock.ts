@@ -103,6 +103,21 @@ function route(message: string): ChatResponse {
 
 export const mockApi: SupportApi = {
   async sendMessage(req) { await delay(700 + Math.random() * 700); return route(req.message); },
+  async streamMessage(req, onEvent) {
+    // play the reply back the way the real stream does: the route, then the text a few words at a time
+    await delay(300);
+    const res = route(req.message);
+    onEvent({ type: "step", gate: "passed" });
+    onEvent({ type: "step", agent: "managing" });
+    if (res.agent !== "managing") {
+      await delay(250);
+      onEvent({ type: "step", agent: res.agent });
+      const source = res.tool && res.tool !== "router" && res.tool !== "safety_gate" ? res.tool : null;
+      if (source) onEvent({ type: "step", agent: res.agent, tool: res.intent ?? "lookup", source, error: false });
+    }
+    for (const word of res.reply.split(/(?<= )/)) { await delay(25); onEvent({ type: "delta", text: word }); }
+    return res;
+  },
   async listOrders() { await delay(); return clone(ORDERS); },
   async getOrder(id) {
     await delay();

@@ -8,11 +8,17 @@ import re
 
 from app.agents.suggestions import order_suggestions
 from app.errors import NotFoundError, OutOfStockError
-from app.schemas.chat import (
-    CartAttachment, ChatRequest, ChatResponse, EscalationFormAttachment, EscalationTicketAttachment, FaqAttachment,
-    OrderAttachment, ProductsAttachment,
-)
 from app.schemas.cart import Product
+from app.schemas.chat import (
+    CartAttachment,
+    ChatRequest,
+    ChatResponse,
+    EscalationFormAttachment,
+    EscalationTicketAttachment,
+    FaqAttachment,
+    OrderAttachment,
+    ProductsAttachment,
+)
 from app.schemas.orders import STATUS_LABEL
 from app.services import cart_service, catalog_service, escalation_service, faq_service, orders_service
 from app.users import current_user

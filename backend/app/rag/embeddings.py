@@ -68,7 +68,7 @@ class HashEmbedder:
 
     def _features(self, text: str) -> list[str]:
         words = keyword_tokens(text)
-        return words + [f"{a}_{b}" for a, b in zip(words, words[1:])]
+        return words + [f"{a}_{b}" for a, b in zip(words, words[1:], strict=False)]
 
     def embed(self, texts: list[str]) -> list[list[float]]:
         vectors = []
