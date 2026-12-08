@@ -110,6 +110,7 @@ Start the backend (see `../backend/README.md`), then copy `.env.example` to `.en
 | Method | Route | Body / query | Returns | Agent |
 |---|---|---|---|---|
 | POST | `/api/chat` | `{conversation_id, message, attachment_ids?}` | `ChatResponse` (reply, agent, tool, attachments, suggestions, safety, files) | safety gate → Managing |
+| POST | `/api/chat/stream` | same as `/api/chat` | SSE: `step` / `delta` events, then `done` (`ChatResponse`) or `error`; used by the chat | safety gate → Managing |
 | GET | `/api/orders` | `?email=` | `Order[]` newest first (with description, payment, tracking) | Order (.xlsx) |
 | GET | `/api/orders/{order_id}` | | `Order` | Order (.xlsx) |
 | GET | `/api/cart` | | `Cart` | Order (cart) |

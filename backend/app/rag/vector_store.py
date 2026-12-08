@@ -26,6 +26,7 @@ import hashlib
 import logging
 import threading
 from pathlib import Path
+from typing import Any, cast
 
 import chromadb
 from rank_bm25 import BM25Okapi
@@ -87,7 +88,7 @@ class Bm25Index:
         if not self._bm25 or not tokens:
             return {}
         scores = self._bm25.get_scores(tokens)
-        hits = [(float(sc), f.id) for sc, f in zip(scores, self.faqs)
+        hits = [(float(sc), f.id) for sc, f in zip(scores, self.faqs, strict=True)
                 if sc > 0 and (not category or f.category == category)]
         return {fid: sc for sc, fid in sorted(hits, key=lambda h: h[0], reverse=True)[:limit]}
 
@@ -121,7 +122,8 @@ class FaqVectorStore:
         with _lock:
             self._bm25 = Bm25Index(faqs)
             existing = self._collection.get(include=["metadatas"])
-            have = {i: (m or {}).get("hash") for i, m in zip(existing["ids"], existing["metadatas"])}
+            metas = existing["metadatas"] or [{} for _ in existing["ids"]]
+            have = {i: (m or {}).get("hash") for i, m in zip(existing["ids"], metas, strict=True)}
             want = {f"{kind}:{f.id}": (f, kind) for f in faqs for kind in KINDS}
             stale = [i for i in have if i not in want]
             changed = [(vid, f, kind) for vid, (f, kind) in want.items() if have.get(vid) != _hash(f)]
@@ -131,7 +133,7 @@ class FaqVectorStore:
                 texts = [_text(f, kind) for _, f, kind in changed]
                 self._collection.upsert(
                     ids=[vid for vid, _, _ in changed],
-                    embeddings=self.embedder.embed(texts),
+                    embeddings=cast(Any, self.embedder.embed(texts)),
                     documents=texts,
                     metadatas=[_metadata(f, kind) for _, f, kind in changed],
                 )
@@ -151,7 +153,7 @@ class FaqVectorStore:
         query_vector = self.embedder.embed([query])
         pool = max(k, 10)  # candidates taken from each ranking before fusing
         dense = self._dense(query_vector, pool, category, kind)
-        ranked = sorted(dense.values(), key=lambda f: f.score, reverse=True)
+        ranked = sorted(dense.values(), key=lambda f: f.score or 0.0, reverse=True)
         if mode == "dense" or kind:
             return ranked[:k]
         keyword = self._bm25.scores(query, category, limit=pool)
@@ -162,7 +164,7 @@ class FaqVectorStore:
             order = rrf([([f.id for f in ranked], 1.0), (list(keyword), 1.0)], s.rag_rrf_k)
         else:
             best = max(keyword.values(), default=0.0) or 1.0
-            fused = {fid: f.score + s.rag_bm25_weight * keyword.get(fid, 0.0) / best for fid, f in dense.items()}
+            fused = {fid: (f.score or 0.0) + s.rag_bm25_weight * keyword.get(fid, 0.0) / best for fid, f in dense.items()}
             order = sorted(fused, key=lambda fid: fused[fid], reverse=True)
         return [dense[fid] for fid in order if fid in dense][:k]
 
@@ -177,15 +179,16 @@ class FaqVectorStore:
             if not n:
                 return {}
             res = self._collection.query(
-                query_embeddings=query_vector,
+                query_embeddings=cast(Any, query_vector),
                 n_results=min(k * len(KINDS), n),
-                where=where,
+                where=cast(Any, where),
                 include=["metadatas", "distances"],
             )
         best: dict[str, Faq] = {}
-        for m, d in zip(res["metadatas"][0], res["distances"][0]):
-            faq = _from_metadata(m["faq_id"], m, 1.0 - d)
-            if faq.id not in best or faq.score > best[faq.id].score:
+        metadatas, distances = (res["metadatas"] or [[]])[0], (res["distances"] or [[]])[0]
+        for m, d in zip(metadatas, distances, strict=True):
+            faq = _from_metadata(str(m["faq_id"]), dict(m), 1.0 - d)
+            if faq.id not in best or (faq.score or 0.0) > (best[faq.id].score or 0.0):
                 best[faq.id] = faq
         return best
 

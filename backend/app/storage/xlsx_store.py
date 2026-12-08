@@ -68,7 +68,7 @@ class Table:
     def _iter(self) -> Iterator[tuple[int, tuple, Row]]:
         headers = self.headers
         for idx, cells in enumerate(self._ws.iter_rows(min_row=2), start=2):
-            values = {h: _normalize(c.value) for h, c in zip(headers, cells)}
+            values = {h: _normalize(c.value) for h, c in zip(headers, cells, strict=False)}  # a row may have fewer cells
             if all(v is None for v in values.values()):
                 continue
             yield idx, cells, values

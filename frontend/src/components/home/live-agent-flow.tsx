@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import { Radio } from "lucide-react";
 import { useChat } from "@/components/providers";
-import { HOP_MS, PENDING_ROUTE, routeOf, type RouteNode } from "@/lib/route";
+import { HOP_MS, routeOf, type RouteNode } from "@/lib/route";
 import { routeRunKey, useRouteHops } from "@/lib/use-route-hops";
 import { useReveal } from "./use-reveal";
 
@@ -32,11 +32,11 @@ const PROMPTS = [
 ];
 
 export function LiveAgentFlow() {
-  const { messages, pending, send, setDrawerOpen } = useChat();
+  const { messages, pending, liveRoute, send, setDrawerOpen } = useChat();
   const ref = useReveal<HTMLElement>();
   const last = useMemo(() => [...messages].reverse().find((m) => m.role === "assistant"), [messages]);
   const asked = messages.some((m) => m.role === "user");
-  const path = useMemo(() => (pending ? PENDING_ROUTE : routeOf(asked ? last : undefined)), [pending, last, asked]);
+  const path = useMemo(() => (pending ? liveRoute : routeOf(asked ? last : undefined)), [pending, liveRoute, last, asked]);
   // hop by hop; when the reply arrives the route carries on from Managing instead of replaying from "You"
   const hop = useRouteHops(path, routeRunKey(messages), HOP_MS, 150);
 
@@ -49,12 +49,14 @@ export function LiveAgentFlow() {
   const agentId = [...path].reverse().find((id) => NODES[id].kind === "agent");
   const toolNode = done && agentId ? NODES[agentId] : null;
 
-  const status = pending ? "Routing your message…"
+  const working = pending && liveRoute.includes("order") ? "The order specialist is on it…"
+    : pending && liveRoute.includes("support") ? "The support specialist is on it…" : null;
+  const status = working ?? (pending ? "Routing your message…"
     : !asked ? "Ask something to watch the route light up"
     : last?.safety ? `Stopped at the safety gate (${last.safety.replace("_", " ")})`
     : last?.agent === "order" ? "Handled by the order specialist"
     : last?.agent === "support" ? "Handled by the support specialist"
-    : "Answered by the managing agent";
+    : "Answered by the managing agent");
 
   return (
     <section ref={ref} id="agents" className="relative scroll-mt-16 py-16 md:py-20" aria-label="Live route">

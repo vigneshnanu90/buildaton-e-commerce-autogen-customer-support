@@ -7,6 +7,7 @@
  */
 export const ENDPOINTS = {
   chat: "/api/chat",                                   // POST  ChatRequest -> ChatResponse (Managing Agent routes it)
+  chatStream: "/api/chat/stream",                      // POST  ChatRequest -> SSE: step / delta events, then done (ChatResponse)
   orders: "/api/orders",                               // GET   ?email=  -> Order[]          (Order Agent, xlsx)
   order: (id: string) => `/api/orders/${encodeURIComponent(id)}`, // GET -> Order
   cart: "/api/cart",                                   // GET   -> Cart                      (Order Agent, cart)

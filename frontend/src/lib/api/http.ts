@@ -1,5 +1,5 @@
 import type {
-  Cart, ChatRequest, ChatResponse, EscalationRequest, EscalationTicket, Faq, KnowledgeStats, Order, Product, Profile, UploadedFile,
+  Cart, ChatRequest, ChatResponse, ChatStreamEvent, EscalationRequest, EscalationTicket, Faq, KnowledgeStats, Order, Product, Profile, UploadedFile,
 } from "../types";
 import { getUserId } from "../session";
 import { ENDPOINTS } from "./endpoints";
@@ -23,7 +23,7 @@ function setOnline(next: boolean) {
   window.dispatchEvent(new CustomEvent(API_STATUS_EVENT, { detail: { online: next, base: BASE } }));
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+async function send(path: string, init?: RequestInit): Promise<Response> {
   let res: Response;
   try {
     const form = init?.body instanceof FormData; // the browser sets the multipart boundary itself
@@ -46,13 +46,51 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     } catch {}
     throw new ApiError(res.status, typeof detail === "string" ? detail : "Please check the form and try again.", body);
   }
-  return res.json() as Promise<T>;
+  return res;
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  return (await send(path, init)).json() as Promise<T>;
+}
+
+/**
+ * POST /api/chat/stream: Server-Sent Events ("step", "delta", then "done" with the ChatResponse or
+ * "error"). Errors before the stream starts (422, 404, 429) come back as normal HTTP errors.
+ */
+async function streamChat(req: ChatRequest, onEvent: (e: ChatStreamEvent) => void): Promise<ChatResponse> {
+  const res = await send(ENDPOINTS.chatStream, { method: "POST", body: json(req), headers: { Accept: "text/event-stream" } });
+  if (!res.body) return res.json() as Promise<ChatResponse>;
+  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += value;
+    let end: number;
+    buffer = buffer.replace(/\r\n/g, "\n");
+    while ((end = buffer.indexOf("\n\n")) >= 0) {
+      const block = buffer.slice(0, end);
+      buffer = buffer.slice(end + 2);
+      let event = "message", data = "";
+      for (const line of block.split("\n")) {
+        if (line.startsWith("event:")) event = line.slice(6).trim();
+        else if (line.startsWith("data:")) data += line.slice(5).trim();
+      }
+      if (!data) continue;
+      const payload = JSON.parse(data);
+      if (event === "done") { reader.cancel().catch(() => {}); return payload as ChatResponse; }
+      if (event === "error") throw new ApiError(500, payload.detail ?? "Something went wrong. Please try again.");
+      onEvent(payload as ChatStreamEvent);
+    }
+  }
+  throw new ApiError(0, "The reply was cut off. Please try again.");
 }
 
 const json = (body: unknown) => JSON.stringify(body);
 
 export const httpApi: SupportApi = {
   sendMessage: (req: ChatRequest) => request<ChatResponse>(ENDPOINTS.chat, { method: "POST", body: json(req) }),
+  streamMessage: streamChat,
   listOrders: (email) => request<Order[]>(`${ENDPOINTS.orders}?email=${encodeURIComponent(email)}`),
   getOrder: (id) => request<Order>(ENDPOINTS.order(id)),
   getCart: () => request<Cart>(ENDPOINTS.cart),

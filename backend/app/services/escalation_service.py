@@ -71,6 +71,7 @@ def find_duplicate(email: str | None, order_id: str | None, subject: str | None)
     if hours <= 0:
         return None
     since = parse_iso(now_iso(-timedelta(hours=hours)))
+    assert since is not None
     issue = _issue(order_id, subject)
     uid, mail = current_user().user_id, (email or "").strip().lower()
     with escalations_store().transaction() as tx:

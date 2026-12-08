@@ -1,0 +1,4 @@
+# Lint and type checks (CI runs both): ruff check . && mypy
+-r requirements.txt
+ruff==0.14.14
+mypy==1.18.2

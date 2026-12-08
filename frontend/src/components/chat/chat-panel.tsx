@@ -26,7 +26,7 @@ function Avatar() {
 }
 
 export function ChatPanel({ className = "" }: { className?: string }) {
-  const { messages, pending, error, send, reset, conversationId } = useChat();
+  const { messages, pending, draft, error, send, reset, conversationId } = useChat();
   const uploader = useUploader(conversationId);
   const [text, setText] = useState("");
   const [menu, setMenu] = useState(false);
@@ -35,7 +35,7 @@ export function ChatPanel({ className = "" }: { className?: string }) {
 
   useEffect(() => {
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" });
-  }, [messages, pending]);
+  }, [messages, pending, draft]);
 
   const submit = (t = text) => {
     if ((!t.trim() && !uploader.files.length) || pending || uploader.uploading) return;
@@ -97,9 +97,16 @@ export function ChatPanel({ className = "" }: { className?: string }) {
         {pending && (
           <div className="flex gap-2.5" aria-label="Nova is typing">
             <Avatar />
-            <div className="flex items-center gap-1 rounded-2xl rounded-tl-md bg-white/[0.07] px-4 py-3">
-              <span className="dot size-1.5 rounded-full bg-white" /><span className="dot size-1.5 rounded-full bg-white" /><span className="dot size-1.5 rounded-full bg-white" />
-            </div>
+            {draft ? (
+              // the reply as the model writes it; replaced by the finished message (with its cards) when done
+              <p className="min-w-0 max-w-[85%] rounded-2xl rounded-tl-md bg-white/[0.07] px-4 py-2.5 text-sm leading-relaxed" data-testid="chat-draft">
+                {draft}<span className="ml-0.5 inline-block h-3.5 w-1.5 translate-y-0.5 animate-pulse rounded-sm bg-white/70" aria-hidden />
+              </p>
+            ) : (
+              <div className="flex items-center gap-1 rounded-2xl rounded-tl-md bg-white/[0.07] px-4 py-3">
+                <span className="dot size-1.5 rounded-full bg-white" /><span className="dot size-1.5 rounded-full bg-white" /><span className="dot size-1.5 rounded-full bg-white" />
+              </div>
+            )}
           </div>
         )}
         {error && <p role="alert" className="rounded-xl border border-red-400/30 bg-red-400/10 px-3 py-2 text-sm text-red-200">{error}</p>}

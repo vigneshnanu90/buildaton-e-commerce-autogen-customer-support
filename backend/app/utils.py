@@ -1,10 +1,10 @@
 import secrets
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 
 
 def now_iso(offset: timedelta | None = None) -> str:
     """Current UTC time as ISO 8601 with a Z suffix, e.g. 2026-12-06T08:17:00Z."""
-    t = datetime.now(timezone.utc).replace(microsecond=0)
+    t = datetime.now(UTC).replace(microsecond=0)
     if offset:
         t += offset
     return t.isoformat().replace("+00:00", "Z")
@@ -30,8 +30,8 @@ def relative_day(value: str | None, today: date | None = None) -> str | None:
     dt = parse_iso(value)
     if not dt:
         return None
-    today = today or datetime.now(timezone.utc).date()
-    delta = (dt.astimezone(timezone.utc).date() - today).days
+    today = today or datetime.now(UTC).date()
+    delta = (dt.astimezone(UTC).date() - today).days
     label = {0: "today", 1: "tomorrow", -1: "yesterday"}.get(delta)
     if label is None:
         label = f"in {delta} days" if delta > 0 else f"{-delta} days ago"
@@ -43,7 +43,7 @@ def is_overdue(status: str, eta: str | None, today: date | None = None) -> bool:
     dt = parse_iso(eta)
     if not dt or status in ("delivered", "cancelled"):
         return False
-    return dt.astimezone(timezone.utc).date() < (today or datetime.now(timezone.utc).date())
+    return dt.astimezone(UTC).date() < (today or datetime.now(UTC).date())
 
 
 def money(amount: float, currency: str = "USD") -> str:

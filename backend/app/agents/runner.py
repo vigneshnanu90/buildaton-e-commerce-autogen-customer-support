@@ -10,25 +10,36 @@
 
 import asyncio
 import json
-import re
 import logging
+import re
 from collections import OrderedDict, deque
+from collections.abc import Callable
+from contextlib import AbstractContextManager, nullcontext
 from functools import lru_cache
+from typing import Any
 
 from crewai import LLM
 from crewai.llms.base_llm import BaseLLM
 from pydantic import ValidationError
 
-from app.agents.crew import AGENT_LABEL, MANAGING, RunLog, SupportFlow
+from app.agents import streaming
+from app.agents.crew import AGENT_LABEL, MANAGING, RunLog, Step, SupportFlow
+from app.agents.suggestions import order_suggestions
 from app.agents.tools import CONVERSATION, TOOL_SOURCE
 from app.config import get_settings
-from app.schemas.cart import Cart
-from app.schemas.cart import Product
+from app.schemas.cart import Cart, Product
 from app.schemas.chat import (
-    CartAttachment, ChatRequest, ChatResponse, EscalationFormAttachment, EscalationTicketAttachment,
-    FaqAttachment, KnowledgeSavedAttachment, OrderAttachment, ProductsAttachment, TokenUsage,
+    CartAttachment,
+    ChatRequest,
+    ChatResponse,
+    EscalationFormAttachment,
+    EscalationTicketAttachment,
+    FaqAttachment,
+    KnowledgeSavedAttachment,
+    OrderAttachment,
+    ProductsAttachment,
+    TokenUsage,
 )
-from app.agents.suggestions import order_suggestions
 from app.schemas.escalations import EscalationTicket
 from app.schemas.faqs import Faq
 from app.schemas.orders import Order
@@ -46,15 +57,27 @@ SUGGESTIONS = {
 }
 
 
-@lru_cache
-def get_llm() -> BaseLLM:
+def _llm(stream: bool) -> BaseLLM:
     s = get_settings()
-    kwargs = {"model": s.openai_model, "api_key": s.openai_api_key, "timeout": s.openai_timeout_s}
+    kwargs: dict[str, Any] = {"model": s.openai_model, "api_key": s.openai_api_key, "timeout": s.openai_timeout_s}
     if s.openai_temperature is not None:
         kwargs["temperature"] = s.openai_temperature
     if s.openai_base_url:
         kwargs["base_url"] = s.openai_base_url
+    if stream:
+        kwargs["stream"] = True  # text arrives in chunks (LLMStreamChunkEvent); usage is still counted
     return LLM(**kwargs)
+
+
+@lru_cache
+def get_llm() -> BaseLLM:
+    return _llm(stream=False)
+
+
+@lru_cache
+def get_stream_llm() -> BaseLLM:
+    """The LLM for POST /api/chat/stream: same model and settings, streaming its text."""
+    return _llm(stream=True)
 
 
 # ---- conversation memory ----------------------------------------------------------------------
@@ -159,7 +182,7 @@ def _suggestions(source: str | None, attachments: list) -> list[str]:
 def _to_response(log: RunLog) -> ChatResponse:
     route: list[str] = []
     last_tool: str | None = None
-    attachments: dict[str, object] = {}  # one card per kind (orders by id); later results win
+    attachments: dict[str, Any] = {}  # one card per kind (orders by id); later results win
     reply, speaker = None, MANAGING
     answered_from_faq = True
     listed: list[str] = []      # order cards that came from a list/search, not a single-order lookup
@@ -215,18 +238,48 @@ def _to_response(log: RunLog) -> ChatResponse:
     )
 
 
-async def run_chat(req: ChatRequest, llm: BaseLLM | None = None, note: str = "") -> ChatResponse:
-    """`note` is appended to the customer's message for the agents (e.g. which files were attached)."""
+# What the streaming endpoint is told while the agents work (see chat_service.stream_message).
+ChatEvent = dict[str, Any]
+
+
+def _step_event(step: Step) -> ChatEvent | None:
+    agent = AGENT_LABEL.get(step.agent)
+    if step.kind == "turn":
+        return {"type": "step", "agent": agent}
+    if step.kind == "tool":
+        return {"type": "step", "agent": agent, "tool": step.name, "source": TOOL_SOURCE.get(step.name),
+                "error": step.is_error}
+    if step.kind == "handoff":
+        return {"type": "step", "agent": agent, "handoff": AGENT_LABEL.get(step.name)}
+    return None  # the reply itself arrives as text deltas and in the final response
+
+
+async def run_chat(req: ChatRequest, llm: BaseLLM | None = None, note: str = "",
+                   on_event: Callable[[ChatEvent], None] | None = None) -> ChatResponse:
+    """`note` is appended to the customer's message for the agents (e.g. which files were attached).
+    With `on_event`, progress is reported while the agents work: a "step" event for every agent turn,
+    tool call and handoff, and "delta" events with the reply text as the model streams it."""
     key = f"{current_user().user_id}:{req.conversation_id}"
     history = await conversations.get(key)
     message = req.message + note
 
     token = CONVERSATION.set(req.conversation_id)
     try:
-        flow = SupportFlow(llm or get_llm())  # its tools capture the user and conversation set here
-        # bounded: a hung LLM call raises TimeoutError, which chat_service turns into the rules fallback
-        await asyncio.wait_for(flow.kickoff_async(inputs={"message": message, "history": history}),
-                               get_settings().chat_timeout_s)
+        flow = SupportFlow(llm or (get_stream_llm() if on_event else get_llm()))  # tools capture user + conversation here
+        follow: AbstractContextManager[None] = nullcontext()
+        if on_event:
+            emit = on_event
+
+            def on_step(step: Step) -> None:
+                event = _step_event(step)
+                if event:
+                    emit(event)
+            flow.log.listener = on_step
+            follow = streaming.follow(flow.agent_ids, lambda text: emit({"type": "delta", "text": text}))
+        with follow:
+            # bounded: a hung LLM call raises TimeoutError, which chat_service turns into the rules fallback
+            await asyncio.wait_for(flow.kickoff_async(inputs={"message": message, "history": history}),
+                                   get_settings().chat_timeout_s)
     finally:
         CONVERSATION.reset(token)
     response = _to_response(flow.log)

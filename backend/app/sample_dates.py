@@ -9,7 +9,7 @@ was last moved to is kept in data/sample_day.txt. Turn it off with SAMPLE_DATES_
 """
 
 import logging
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 
 from app.config import get_settings
 from app.storage.stores import orders_store
@@ -52,7 +52,7 @@ def refresh(today: date | None = None) -> int:
         current = date.fromisoformat(marker.read_text().strip()) if marker.exists() else SAMPLE_DAY
     except ValueError:
         current = SAMPLE_DAY
-    today = today or datetime.now(timezone.utc).date()
+    today = today or datetime.now(UTC).date()
     days = (today - current).days
     if days <= 0:
         return 0

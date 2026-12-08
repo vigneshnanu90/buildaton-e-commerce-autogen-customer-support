@@ -112,14 +112,14 @@ tc("UI-CHAT-06", "Empty or whitespace-only message can't be sent", {
 
 tc("UI-CHAT-07", "Backend error is shown to the user and the chat stays usable", {
   type: "negative", req: ["REQ-UI", "REQ-API"],
-  expected: "A 500 from /api/chat shows the API's detail message in an alert; the next message works",
+  expected: "A 500 from /api/chat/stream shows the API's detail message in an alert; the next message works",
 }, async ({ page }) => {
-  await page.route("**/api/chat", (route) => route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ detail: "Agents are unavailable" }) }));
+  await page.route("**/api/chat/stream", (route) => route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ detail: "Agents are unavailable" }) }));
   const panel = await openChat(page);
   await panel.locator("#chat-input").fill("Where is order NV558721?");
   await panel.getByRole("button", { name: "Send" }).click();
   await expect(panel.getByRole("alert")).toContainText("Agents are unavailable");
-  await page.unroute("**/api/chat");
+  await page.unroute("**/api/chat/stream");
   const reply = await askNova(page, "Hi!");
   await expect(reply).toContainText("Managing Agent");
 });
@@ -155,4 +155,40 @@ tc("UI-CHAT-10", "Delete an order from chat removes it from the Orders page", {
   await expect(rows).toHaveCount(15);
   await expect(rows.first()).toContainText("#NV549870");
   await expect(rows.filter({ hasText: "#NV512985" })).toHaveCount(0);
+});
+
+tc("UI-CHAT-11", "A streamed reply is read from Server-Sent Events", {
+  type: "positive", req: ["REQ-UI", "REQ-API"],
+  expected: "step and delta events, then done: the chat shows the final reply with its agent badge; an error event shows an alert",
+}, async ({ page }) => {
+  const sse = (events: [string, unknown][]) => events.map(([e, d]) => `event: ${e}\ndata: ${JSON.stringify(d)}\n\n`).join("");
+  await page.route("**/api/chat/stream", (route) => route.fulfill({
+    status: 200, contentType: "text/event-stream",
+    body: sse([
+      ["step", { type: "step", gate: "passed" }],
+      ["step", { type: "step", agent: "managing" }],
+      ["step", { type: "step", agent: "managing", handoff: "support" }],
+      ["step", { type: "step", agent: "support" }],
+      ["step", { type: "step", agent: "support", tool: "search_faqs", source: "faq_docs", error: false }],
+      ["delta", { type: "delta", text: "Returns are " }],
+      ["delta", { type: "delta", text: "free within 30 days." }],
+      ["done", { message_id: "m1", reply: "Returns are free within 30 days.", agent: "support", tool: "faq_docs", engine: "agents",
+        route: ["managing_agent", "support_agent"], attachments: [], suggestions: ["Where is my order?"] }],
+    ]),
+  }));
+  // the mocked stream arrives at once, so there's no typing indicator to wait for (askNova expects one)
+  const panel = await openChat(page);
+  await panel.locator("#chat-input").fill("What is your return policy?");
+  await panel.getByRole("button", { name: "Send" }).click();
+  await expect(panel).toContainText("Returns are free within 30 days.");
+  await expect(panel).toContainText("Support Agent");
+  await expect(panel.getByTestId("chat-draft")).toHaveCount(0); // the draft is replaced by the final message
+
+  await page.route("**/api/chat/stream", (route) => route.fulfill({
+    status: 200, contentType: "text/event-stream",
+    body: sse([["step", { type: "step", gate: "passed" }], ["error", { type: "error", detail: "Sorry, something went wrong on our side." }]]),
+  }));
+  await panel.locator("#chat-input").fill("And shipping?");
+  await panel.getByRole("button", { name: "Send" }).click();
+  await expect(panel.getByRole("alert")).toContainText("something went wrong on our side");
 });

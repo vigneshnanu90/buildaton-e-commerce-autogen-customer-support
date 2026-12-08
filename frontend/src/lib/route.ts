@@ -1,4 +1,4 @@
-import type { ChatMessage } from "./types";
+import type { AgentName, AgentTool, ChatMessage, ChatStreamEvent } from "./types";
 
 /** The stops a message can pass through: the customer, the safety gate, the agents and their data stores. */
 export type RouteNode = "you" | "gate" | "router" | "order" | "support" | "orders" | "cart" | "faq" | "gmail";
@@ -11,7 +11,7 @@ const TOOL_NODE: Partial<Record<NonNullable<ChatMessage["tool"]>, RouteNode>> = 
 };
 
 /** The route a real reply took, read from the agent / tool / safety fields the backend returns. */
-export function routeOf(m: ChatMessage | undefined): RouteNode[] {
+export function routeOf(m: Pick<ChatMessage, "agent" | "tool" | "safety"> | undefined): RouteNode[] {
   if (!m) return [];
   if (m.safety) return ["you", "gate"];
   const path: RouteNode[] = ["you", "gate", "router"];
@@ -29,3 +29,16 @@ export function routeOf(m: ChatMessage | undefined): RouteNode[] {
 
 /** While a message is in flight we only know it has reached the managing agent. */
 export const PENDING_ROUTE: RouteNode[] = ["you", "gate", "router"];
+
+/** Where a streamed reply has got to so far: the specialist working on it and the data it last touched. */
+export function liveRouteOf(events: ChatStreamEvent[]): RouteNode[] {
+  let agent: AgentName | undefined;
+  let tool: AgentTool | undefined;
+  for (const e of events) {
+    if (e.type !== "step" || !e.agent) continue;
+    if (e.handoff) { if (e.handoff !== "managing") agent = e.handoff; continue; }
+    if (e.agent !== "managing") agent = e.agent;
+    if (e.tool && e.source && !e.error) tool = e.source;
+  }
+  return routeOf({ agent, tool });
+}

@@ -312,7 +312,7 @@ def test_agent_is_told_about_attachments(client, monkeypatch):
 
     seen = {}
 
-    async def fake_run_chat(req, note=""):
+    async def fake_run_chat(req, note="", **_):
         from app.schemas.chat import ChatResponse
         seen["note"] = note
         return ChatResponse(message_id="m", reply="ok", agent="support", engine="agents")

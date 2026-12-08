@@ -157,6 +157,19 @@ export interface ChatResponse {
   usage?: TokenUsage | null;      // LLM tokens for this reply (agents engine only)
 }
 
+/** What POST /api/chat/stream reports while the agents work (before the final ChatResponse). */
+export type ChatStreamEvent =
+  | {
+      type: "step";
+      gate?: "passed";            // the safety gate let the message through
+      agent?: AgentName;          // an agent's turn started (alone), or the agent that called a tool / handed off
+      tool?: string;              // a tool call: its name, data source and whether it failed
+      source?: AgentTool | null;
+      error?: boolean;
+      handoff?: AgentName;        // the agent the message was handed to
+    }
+  | { type: "delta"; text: string };
+
 export interface TokenUsage {
   prompt_tokens: number;
   completion_tokens: number;

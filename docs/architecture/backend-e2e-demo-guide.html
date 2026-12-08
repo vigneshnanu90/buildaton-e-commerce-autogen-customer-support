@@ -60,8 +60,8 @@
 <tr><td>Safety gate</td><td><code>app/services/safety_service.py</code></td><td>Rule-based check for empty or garbage text, prompt injection, abuse and personal data; refusals go to <code>safety_log.xlsx</code></td></tr>
 <tr><td>Instant order status</td><td><code>app/agents/rules_router.py</code> (<code>quick_order_status</code>)</td><td>Answers a plain "where is order NV…?" from <code>orders.xlsx</code> with no LLM call</td></tr>
 <tr><td>Agent runner</td><td><code>app/agents/runner.py</code></td><td>Builds the CrewAI flow per message, keeps chat memory, turns the run into the reply and its cards</td></tr>
-<tr><td>CrewAI flow and agents</td><td><code>app/agents/crew.py</code></td><td>Managing Agent routes; Order Agent and Support Agent do the work; at most 6 agent turns per message</td></tr>
-<tr><td>Agent tools</td><td><code>app/agents/tools.py</code></td><td>17 tools that wrap the services; every tool returns JSON or <code>{"error": …}</code></td></tr>
+<tr><td>CrewAI flow and agents</td><td><code>app/agents/crew/</code></td><td>Managing Agent routes; Order Agent and Support Agent do the work; at most 6 agent turns per message</td></tr>
+<tr><td>Agent tools</td><td><code>app/agents/tools/</code></td><td>17 tools that wrap the services; every tool returns JSON or <code>{"error": …}</code></td></tr>
 <tr><td>Services</td><td><code>app/services/*.py</code></td><td>Orders, cart, catalog, FAQs (RAG), escalations, uploads; they raise domain errors that become 404 / 409 / 503</td></tr>
 <tr><td>Data stores</td><td><code>backend/data/</code></td><td><code>orders.xlsx</code> (orders, timelines, 200-product catalog), <code>cart.xlsx</code>, <code>escalations.xlsx</code>, <code>safety_log.xlsx</code>, FAQ Markdown files + ChromaDB index, <code>uploads/</code></td></tr>
 <tr><td>Keyword router</td><td><code>app/agents/rules_router.py</code> (<code>route</code>)</td><td>Answers with keyword rules when there is no OpenAI key or the agents fail</td></tr>
@@ -301,7 +301,7 @@
 <table>
 <thead><tr><th>Area</th><th>Endpoints</th><th>Errors</th></tr></thead>
 <tbody>
-<tr><td>Chat</td><td><code>POST /api/chat</code>, <code>GET /api/chat/engine</code></td><td>400 unknown user, 404 attachment, 422 body, 429 rate limit</td></tr>
+<tr><td>Chat</td><td><code>POST /api/chat</code>, <code>POST /api/chat/stream</code> (Server-Sent Events: step, delta, done), <code>GET /api/chat/engine</code></td><td>400 unknown user, 404 attachment, 422 body, 429 rate limit</td></tr>
 <tr><td>Orders</td><td><code>GET /api/orders</code>, <code>GET /api/orders/{id}</code>, <code>POST /api/orders</code>, <code>PUT /api/orders/{id}</code> (status, ETA, quantity, address), <code>DELETE /api/orders/{id}</code></td><td>404 not found or another customer's, 409 shipped / cancelled, 409 out of stock + substitutes, 422</td></tr>
 <tr><td>Cart</td><td><code>GET /api/cart</code>, <code>POST /api/cart/items</code>, <code>PUT /api/cart/items/{id}</code> (0 removes), <code>DELETE /api/cart/items/{id}</code>, <code>DELETE /api/cart</code></td><td>404 item, 409 out of stock + substitutes, 422</td></tr>
 <tr><td>Catalog</td><td><code>GET /api/catalog</code> (search, category, in stock), <code>GET /api/catalog/{id}</code>, <code>GET /api/catalog/{id}/substitutes</code></td><td>404 product</td></tr>

@@ -19,6 +19,7 @@ For a step-by-step walk through every happy and unhappy path the backend handles
 ## The UI
 
 - **Home page:** a three.js hero with quick actions, the **Live Route** map, a scroll-driven **parcel tracker** for your order, your cart, and FAQ search.
+- **Streaming replies:** the chat uses `POST /api/chat/stream`. The Live Route lights each agent and data store as the agents reach it, and the reply is written into the chat as the model produces it.
 - **Chat:** the "Ask Nova" icon in the bottom corner opens the chat, docked on the right on desktop (full screen on mobile), with a close button. A mini Live Route sits at the top of the chat.
 - **Live Route:** follows your real chat. Each question lights You → Safety gate → Managing → specialist → data store once, continuing from Managing when the reply arrives instead of starting over. The specialist shows that reply's token use (`tokens · calls`). Sending a question scrolls the Live Route into view only if it isn't already on screen.
 - **Tracker:** a reply about one order shows that order on the road, without scrolling the page. "View on tracker" on an order card takes you there.
@@ -95,7 +96,8 @@ To point the UI at the API, create `frontend/.env.local` with `NEXT_PUBLIC_USE_M
 
 - **Latest run (Dec 8, 2026):** 149/149 pytest; 139/139 Playwright (api, live agents, ui). The suite runs with `QUICK_ORDER_STATUS=false` so its "Where is order NV…?" cases test the agents; the instant answer is covered by `backend/tests/test_tokens.py`.
 - **Backend unit/integration tests:** `cd backend && pytest` (no API key needed; the agent tests replay scripted model replies).
-- **CI:** [.github/workflows/ci.yml](.github/workflows/ci.yml) runs on every push and pull request: pytest, frontend lint and build, and the Playwright `api` project. None of them needs an OpenAI key. The live-agent and UI projects need the key, so run them locally.
+- **Backend lint and types:** `cd backend && pip install -r requirements-dev.txt && ruff check . && mypy`.
+- **CI:** [.github/workflows/ci.yml](.github/workflows/ci.yml) runs on every push and pull request: ruff, mypy and pytest for the backend, frontend lint and build, and the Playwright `api` project. None of them needs an OpenAI key. The live-agent and UI projects need the key, so run them locally.
 - **Health:** `GET /api/health` reports whether each workbook can be read (a file open in Excel shows here), the FAQ index, the chat engine and Gmail.
 - **RAG evaluation:** `cd backend && python -m eval.run_eval [--faithfulness]` scores retrieval (hit@1, hit@3, MRR) and answer faithfulness (RAGAS) on a labelled question set. Results: [backend/eval/RESULTS.md](backend/eval/RESULTS.md).
 

@@ -1,5 +1,5 @@
 import type {
-  Cart, ChatRequest, ChatResponse, EscalationRequest, EscalationTicket, Faq, KnowledgeStats, Order, Product, Profile, UploadedFile,
+  Cart, ChatRequest, ChatResponse, ChatStreamEvent, EscalationRequest, EscalationTicket, Faq, KnowledgeStats, Order, Product, Profile, UploadedFile,
 } from "../types";
 import { httpApi } from "./http";
 import { mockApi } from "./mock";
@@ -7,6 +7,8 @@ import { mockApi } from "./mock";
 /** Everything the UI needs from the backend. Components only ever import `api` from here. */
 export interface SupportApi {
   sendMessage(req: ChatRequest): Promise<ChatResponse>;
+  /** Same as sendMessage, reporting progress (agent steps, reply text as it is written) through onEvent. */
+  streamMessage(req: ChatRequest, onEvent: (e: ChatStreamEvent) => void): Promise<ChatResponse>;
   listOrders(email: string): Promise<Order[]>;
   getOrder(id: string): Promise<Order>;
   getCart(): Promise<Cart>;
