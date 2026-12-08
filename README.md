@@ -26,7 +26,7 @@ For a step-by-step walk through every happy and unhappy path the backend handles
 
 ## Token use
 
-Every reply reports its own OpenAI usage (`usage` in the chat response, shown on the Live Route). It is measured per agent turn as the change in the shared LLM's counters, because CrewAI's own figure is the running total since the server started.
+Every reply reports its own OpenAI usage (`usage` in the chat response, shown on the Live Route). The LLM client is shared by all requests, so its own counters mix messages that run at the same time; instead each call's usage is added to the run log of the message that made it (`backend/app/agents/usage.py`), so concurrent replies never count each other's tokens.
 
 | Question | Tokens | OpenAI calls |
 |---|---|---|

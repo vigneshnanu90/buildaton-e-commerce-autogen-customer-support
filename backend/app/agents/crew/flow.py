@@ -50,14 +50,6 @@ class SupportFlow(Flow[SupportState]):
     def receive_message(self):
         self.state.next_agent = MANAGING  # the Managing Agent always speaks first
 
-    def _usage_snapshot(self):
-        """The shared LLM's cumulative token counters (a copy), or None if the LLM doesn't track them."""
-        summary = getattr(self._llm, "get_token_usage_summary", None)
-        try:
-            return summary() if callable(summary) else None
-        except Exception:  # a test double or provider without usage tracking
-            return None
-
     async def _agent_turn(self, name: str) -> None:
         self.state.turns += 1
         self._log.handoff = None
@@ -71,16 +63,9 @@ class SupportFlow(Flow[SupportState]):
         )
         crew = Crew(agents=[agent], tasks=[task], process=Process.sequential, verbose=False)
         conversation = _task_description(self.state.history, self.state.message, self.state.previous_agent)
-        before = self._usage_snapshot()
+        # token usage is counted per message by app.agents.usage (the LLM's own counters are shared)
         output = await crew.kickoff_async(inputs={"conversation": conversation})
         assert isinstance(output, CrewOutput)  # not a streaming crew
-        # Crew.token_usage is the shared LLM's lifetime total (get_llm() is cached), not this turn's cost:
-        # count only what this turn added.
-        after = self._usage_snapshot()
-        if before is not None and after is not None:
-            self._log.add_usage(after.delta_since(before))
-        elif output.token_usage is not None:
-            self._log.add_usage(output.token_usage)
         if self._log.handoff:
             self.state.previous_agent, self.state.next_agent = name, self._log.handoff
         else:
