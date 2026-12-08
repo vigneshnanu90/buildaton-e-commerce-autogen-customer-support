@@ -31,7 +31,7 @@ class OpenAIEmbedder:
     strong_match, weak_match, duplicate = 0.60, 0.40, 0.78
 
     def __init__(self, model: str, api_key: str, base_url: str = ""):
-        from openai import OpenAI  # installed with autogen-ext[openai]
+        from openai import OpenAI  # installed with crewai
 
         self.name = f"openai-{model}"
         self._model = model
@@ -56,13 +56,18 @@ def _stem(word: str) -> str:
     return word
 
 
+def keyword_tokens(text: str) -> list[str]:
+    """Lower-cased, stemmed words without stop words (shared by the hash embedder and BM25)."""
+    return [_stem(w) for w in re.findall(r"[a-z0-9]+", text.lower()) if w not in _STOP and len(w) > 1]
+
+
 class HashEmbedder:
     name = "hash-v1"
     strong_match, weak_match, duplicate = 0.42, 0.30, 0.85  # measured on the sample FAQs
     dims = 1024
 
     def _features(self, text: str) -> list[str]:
-        words = [_stem(w) for w in re.findall(r"[a-z0-9]+", text.lower()) if w not in _STOP and len(w) > 1]
+        words = keyword_tokens(text)
         return words + [f"{a}_{b}" for a, b in zip(words, words[1:])]
 
     def embed(self, texts: list[str]) -> list[list[float]]:

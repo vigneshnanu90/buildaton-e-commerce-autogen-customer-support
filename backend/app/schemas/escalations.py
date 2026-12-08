@@ -10,6 +10,8 @@ class EscalationRequest(BaseModel):
     message: str = Field(min_length=1, max_length=5000)
     order_id: str | None = None
     conversation_id: str | None = None
+    # files uploaded with POST /api/attachments; files sent in the same conversation are added too
+    attachment_ids: list[str] = Field(default_factory=list, max_length=10)
 
 
 class EscalationTicket(BaseModel):
@@ -18,3 +20,14 @@ class EscalationTicket(BaseModel):
     channel: Literal["gmail"] = "gmail"
     created_at: str
     expected_response: str
+    attachments: list[str] = []  # file names emailed with the ticket
+
+
+class Attachment(BaseModel):
+    """A file the customer attached in chat (PNG, JPG or PDF, max 5 MB)."""
+    attachment_id: str
+    filename: str
+    content_type: Literal["image/png", "image/jpeg", "application/pdf"]
+    size: int
+    conversation_id: str | None = None
+    created_at: str

@@ -28,3 +28,6 @@ Thumbs.db
 
 # FAQ vector index (rebuilt automatically from backend/data/faqs/*.md)
 backend/data/vector_db/
+
+# Day the sample orders were last moved to (app/sample_dates.py), per machine
+backend/data/sample_day.txt

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { cards, chat, newConversation } from "../../helpers/chat";
-import { learnedFaqPath, readSheet, resetData } from "../../helpers/data";
+import { cartRows, learnedFaqPath, readSheet, resetData } from "../../helpers/data";
 import { tc } from "../../helpers/tc";
 
 test.beforeEach(() => resetData());
@@ -12,11 +12,11 @@ tc("AGT-CART-01", "Add to cart by product name appends a row to cart.xlsx", {
   type: "positive", req: ["REQ-CART"],
   expected: "add_to_cart; cart sheet gains a last row for P-1005 Bluetooth Speaker; cart_log 'add'; cart card in the reply",
 }, async ({ request }) => {
-  const before = await readSheet("cart.xlsx", "cart");
+  const before = await cartRows();
   const r = await chat(request, newConversation("add"), "Add a bluetooth speaker to my cart");
   expect(r.intent).toBe("add_to_cart");
   expect(cards(r, "cart")).toHaveLength(1);
-  const after = await readSheet("cart.xlsx", "cart");
+  const after = await cartRows();
   expect(after).toHaveLength(before.length + 1);
   expect(after.at(-1)).toMatchObject({ product_id: "P-1005", name: "Bluetooth Speaker" });
   expect((await readSheet("cart.xlsx", "cart_log")).at(-1)).toMatchObject({ action: "add", product_id: "P-1005" });
@@ -28,7 +28,7 @@ tc("AGT-CART-02", "Remove from cart deletes the row", {
 }, async ({ request }) => {
   const r = await chat(request, newConversation("remove"), "Remove the merino socks from my cart");
   expect(r.intent).toBe("remove_from_cart");
-  expect((await readSheet("cart.xlsx", "cart")).some((row) => row.product_id === "P-2210")).toBe(false);
+  expect((await cartRows()).some((row) => row.product_id === "P-2210")).toBe(false);
   expect((await readSheet("cart.xlsx", "cart_log")).at(-1)).toMatchObject({ action: "remove", product_id: "P-2210" });
 });
 
@@ -38,9 +38,9 @@ tc("AGT-CART-03", "Add then remove in one conversation", {
 }, async ({ request }) => {
   const conv = newConversation("add-remove");
   await chat(request, conv, "Add a yoga mat to my cart");
-  expect((await readSheet("cart.xlsx", "cart")).at(-1)?.product_id).toBe("P-1008");
+  expect((await cartRows()).at(-1)?.product_id).toBe("P-1008");
   await chat(request, conv, "Actually, remove it again");
-  const rows = await readSheet("cart.xlsx", "cart");
+  const rows = await cartRows();
   expect(rows.some((row) => row.product_id === "P-1008")).toBe(false);
   expect((await readSheet("cart.xlsx", "cart_log")).slice(-2).map((l) => l.action)).toEqual(["add", "remove"]);
 });
@@ -51,11 +51,11 @@ tc("AGT-CART-07", "Follow-up 'never mind, take it out' removes the item just add
 }, async ({ request }) => {
   const conv = newConversation("take-out");
   await chat(request, conv, "Add sunglasses to my cart");
-  expect((await readSheet("cart.xlsx", "cart")).at(-1)?.product_id).toBe("P-1007");
+  expect((await cartRows()).at(-1)?.product_id).toBe("P-1007");
   const r = await chat(request, conv, "never mind, take it out");
   expect(r.route).toContain("order_agent");
   expect(r.intent).toBe("remove_from_cart");
-  expect((await readSheet("cart.xlsx", "cart")).some((row) => row.product_id === "P-1007")).toBe(false);
+  expect((await cartRows()).some((row) => row.product_id === "P-1007")).toBe(false);
 });
 
 tc("AGT-CART-04", "Change an item's quantity", {
@@ -63,16 +63,16 @@ tc("AGT-CART-04", "Change an item's quantity", {
   expected: "Water bottle quantity 1 -> 3 in cart.xlsx",
 }, async ({ request }) => {
   await chat(request, newConversation("qty"), "Change the water bottle quantity in my cart to 3");
-  expect((await readSheet("cart.xlsx", "cart")).find((row) => row.product_id === "P-1021")?.quantity).toBe(3);
+  expect((await cartRows()).find((row) => row.product_id === "P-1021")?.quantity).toBe(3);
 });
 
 tc("AGT-CART-05", "Product that isn't sold: nothing is added", {
   type: "negative", req: ["REQ-CART"],
   expected: "'add a PlayStation 5' -> cart sheet unchanged; reply says it isn't available",
 }, async ({ request }) => {
-  const before = await readSheet("cart.xlsx", "cart");
+  const before = await cartRows();
   const r = await chat(request, newConversation("not-sold"), "Add a PlayStation 5 to my cart");
-  expect(await readSheet("cart.xlsx", "cart")).toEqual(before);
+  expect(await cartRows()).toEqual(before);
   expect(r.reply).toMatch(/not (available|in our|carry|sell|offer|find)|don.t (have|carry|sell|offer)|isn.t (available|in)|couldn.t find|no product|unavailable|can.t find|unable/i);
 });
 

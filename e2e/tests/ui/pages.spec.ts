@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { readSheet, resetData } from "../../helpers/data";
+import { cartRows, readSheet, resetData } from "../../helpers/data";
 import { tc } from "../../helpers/tc";
 import { cartLink, chatPanel } from "../../helpers/ui";
 
@@ -87,7 +87,7 @@ tc("UI-ORD-07", "'Ask Nova about this' opens the chat and answers about that ord
   const drawer = page.getByRole("dialog", { name: "Chat with Nova" });
   await expect(drawer).toBeVisible();
   await expect(drawer.getByLabel("Nova is typing")).toBeHidden({ timeout: 120_000 });
-  await expect(drawer.getByText("Order #NV561230")).toBeVisible();
+  await expect(drawer.getByText("Order #NV561230", { exact: true })).toBeVisible(); // the order card
 });
 
 // ---- /cart --------------------------------------------------------------------------------------
@@ -111,10 +111,10 @@ tc("UI-CART-02", "Increase and decrease quantity are saved to cart.xlsx", {
   await page.goto("/cart");
   await page.getByRole("button", { name: "Increase Insulated Water Bottle" }).click();
   await expect(page.getByText("$85.00").first()).toBeVisible();
-  expect((await readSheet("cart.xlsx", "cart")).find((r) => r.product_id === "P-1021")?.quantity).toBe(2);
+  expect((await cartRows()).find((r) => r.product_id === "P-1021")?.quantity).toBe(2);
   await page.getByRole("button", { name: "Decrease Insulated Water Bottle" }).click();
   await expect(page.getByText("$60.50").first()).toBeVisible();
-  expect((await readSheet("cart.xlsx", "cart")).find((r) => r.product_id === "P-1021")?.quantity).toBe(1);
+  expect((await cartRows()).find((r) => r.product_id === "P-1021")?.quantity).toBe(1);
 });
 
 tc("UI-CART-03", "Remove items until the cart is empty", {
@@ -128,7 +128,7 @@ tc("UI-CART-03", "Remove items until the cart is empty", {
   await expect(page.getByText(/more for free shipping/)).toBeVisible();
   await page.getByRole("button", { name: "Remove Merino Wool Socks (3-pack)" }).click();
   await expect(page.getByText("Your cart is empty.")).toBeVisible();
-  expect(await readSheet("cart.xlsx", "cart")).toHaveLength(0);
+  expect(await cartRows()).toHaveLength(0);
   await expect(cartLink(page)).toHaveText("Cart");
 });
 
@@ -139,7 +139,7 @@ tc("UI-CART-04", "Decreasing a quantity of 1 removes the item", {
   await page.goto("/cart");
   await page.getByRole("button", { name: "Decrease Insulated Water Bottle" }).click();
   await expect(page.getByRole("button", { name: "Remove Insulated Water Bottle" })).toHaveCount(0);
-  expect((await readSheet("cart.xlsx", "cart")).some((r) => r.product_id === "P-1021")).toBe(false);
+  expect((await cartRows()).some((r) => r.product_id === "P-1021")).toBe(false);
 });
 
 tc("UI-CART-05", "'Add to cart' on a suggestion appends a row", {
@@ -150,7 +150,7 @@ tc("UI-CART-05", "'Add to cart' on a suggestion appends a row", {
   const card = page.locator("div").filter({ hasText: /^🧳Packing Cubes Set\$29\.00Add to cart$/ });
   await card.getByRole("button", { name: "Add to cart" }).click();
   await expect(page.getByRole("button", { name: "Remove Packing Cubes Set" })).toBeVisible();
-  expect((await readSheet("cart.xlsx", "cart")).at(-1)?.product_id).toBe("P-3001");
+  expect((await cartRows()).at(-1)?.product_id).toBe("P-3001");
 });
 
 // ---- /faqs --------------------------------------------------------------------------------------
@@ -247,7 +247,7 @@ tc("UI-SUP-03", "Related order list comes from the customer's real orders", {
 
 // ---- layout -------------------------------------------------------------------------------------
 
-tc("UI-NAV-01", "Navigation reaches every page; the chat drawer works away from home", {
+tc("UI-NAV-01", "Navigation reaches every page; the chat drawer opens and closes", {
   type: "positive", req: ["REQ-UI"],
   expected: "Orders, Cart, FAQs and Contact support links load their pages; 'Ask Nova' opens and closes the chat drawer",
 }, async ({ page }) => {
@@ -257,7 +257,7 @@ tc("UI-NAV-01", "Navigation reaches every page; the chat drawer works away from 
     await nav.getByRole("link", { name: new RegExp(`^${link}`) }).click();
     await expect(page.getByRole("heading", { name: heading })).toBeVisible();
   }
-  await page.getByRole("button", { name: "Ask Nova" }).first().click();
+  await page.getByLabel("Ask Nova", { exact: true }).click();
   await expect(chatPanel(page)).toBeVisible();
   await page.getByRole("button", { name: "Close chat" }).click();
   await expect(page.getByRole("dialog", { name: "Chat with Nova" })).toHaveCount(0);

@@ -1,15 +1,17 @@
 fastapi>=0.115
+python-multipart>=0.0.9  # file uploads (POST /api/attachments)
 uvicorn[standard]>=0.30
 pydantic>=2.7
 pydantic-settings>=2.3
 openpyxl>=3.1
 
-# multi-agent (Managing / Order / Support agents)
-autogen-agentchat==0.7.5
-autogen-ext[openai]==0.7.5
+# multi-agent (Managing / Order / Support agents): CrewAI agents, crews and a flow, on OpenAI.
+# (The earlier AutoGen version is kept in backup/autogen and on the backup/autogen-implementation branch.)
+crewai==1.15.50
 
-# FAQ RAG (vector store). protobuf pinned for autogen-core; pip then picks compatible otel packages.
+# FAQ RAG: vector store + BM25 keyword index (hybrid retrieval); OpenAI embeddings (openai comes with crewai)
 chromadb==1.5.9
+rank-bm25==0.2.2
 protobuf~=5.29.3
 
 # tests

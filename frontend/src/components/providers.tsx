@@ -1,10 +1,19 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { api } from "@/lib/api";
 import { uid } from "@/lib/format";
-import type { Cart, ChatMessage } from "@/lib/types";
-import { CUSTOMER } from "@/lib/mock-data";
+import type { Cart, ChatMessage, Profile, UploadedFile } from "@/lib/types";
+import { PROFILES } from "@/lib/mock-data";
+import { DEFAULT_USER_ID, getUserId, setUserId, subscribeUser } from "@/lib/session";
+
+/* ---------- User (test profile) ---------- */
+interface UserCtx {
+  user: Profile;
+  users: Profile[];
+  switchUser: (id: string) => void;
+}
+const UserContext = createContext<UserCtx | null>(null);
 
 /* ---------- Cart ---------- */
 interface CartCtx {
@@ -21,7 +30,8 @@ interface ChatCtx {
   messages: ChatMessage[];
   pending: boolean;
   error: string | null;
-  send: (text: string) => Promise<void>;
+  send: (text: string, files?: UploadedFile[]) => Promise<void>;
+  files: UploadedFile[]; // everything attached in this conversation (goes with an escalation)
   push: (m: Omit<ChatMessage, "id" | "at">) => void;
   reset: () => void;
   drawerOpen: boolean;
@@ -29,24 +39,45 @@ interface ChatCtx {
 }
 const ChatContext = createContext<ChatCtx | null>(null);
 
-const greeting = (): ChatMessage => ({
+const greeting = (name: string): ChatMessage => ({
   id: "welcome",
   role: "assistant",
   agent: "managing",
   tool: "router",
   at: new Date().toISOString(),
-  text: `Hi ${CUSTOMER.name}! I'm Nova, your shopping support assistant. I can track orders, manage your cart, answer questions, or connect you with our team.`,
+  text: `Hi ${name}! I'm Nova, your shopping support assistant. I can track orders, manage your cart, answer questions, or connect you with our team.`,
   suggestions: ["Is my order on the way?", "Show my cart", "How do returns work?", "Talk to a human"],
 });
 
+/**
+ * The chosen test profile. Switching profile remounts everything below (cart, chat, pages), so each
+ * profile starts with its own cart, orders and a fresh conversation, and nothing leaks across.
+ */
 export function Providers({ children }: { children: React.ReactNode }) {
+  const [users, setUsers] = useState<Profile[]>(PROFILES);
+  // the profile picked last time (localStorage); the server render uses the default profile
+  const userId = useSyncExternalStore(subscribeUser, getUserId, () => DEFAULT_USER_ID);
+  useEffect(() => { api.listUsers().then(setUsers).catch(() => {}); }, []);
+  const switchUser = useCallback((id: string) => setUserId(id), []);
+  const user = users.find((u) => u.user_id === userId) ?? users[0];
+  const value = useMemo(() => ({ user, users, switchUser }), [user, users, switchUser]);
+  return (
+    <UserContext.Provider value={value}>
+      <UserScope key={user.user_id} user={user}>{children}</UserScope>
+    </UserContext.Provider>
+  );
+}
+
+function UserScope({ user, children }: { user: Profile; children: React.ReactNode }) {
   const [cart, setCart] = useState<Cart | null>(null);
   const refresh = useCallback(async () => setCart(await api.getCart()), []);
   useEffect(() => { api.getCart().then(setCart).catch(() => {}); }, []); // offline: banner in the app shell
   const count = cart?.items.reduce((s, i) => s + i.quantity, 0) ?? 0;
 
   const [conversationId, setConversationId] = useState(() => "conv_" + uid());
-  const [messages, setMessages] = useState<ChatMessage[]>(() => [greeting()]);
+  const firstName = user.name.split(" ")[0];
+  const [messages, setMessages] = useState<ChatMessage[]>(() => [greeting(firstName)]);
+  const [files, setFiles] = useState<UploadedFile[]>([]);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -56,16 +87,19 @@ export function Providers({ children }: { children: React.ReactNode }) {
     setMessages((prev) => [...prev, { ...m, id: uid(), at: new Date().toISOString() }]);
   }, []);
 
-  const send = useCallback(async (text: string) => {
-    const t = text.trim();
+  const send = useCallback(async (text: string, attached: UploadedFile[] = []) => {
+    const t = text.trim() || (attached.length ? `Attached: ${attached.map((f) => f.filename).join(", ")}` : "");
     if (!t || busy.current) return;
     busy.current = true;
     setError(null);
-    push({ role: "user", text: t });
+    push({ role: "user", text: t, files: attached.length ? attached : undefined });
     setPending(true);
     try {
-      const res = await api.sendMessage({ conversation_id: conversationId, message: t });
-      push({ role: "assistant", text: res.reply, agent: res.agent, tool: res.tool, attachments: res.attachments, suggestions: res.suggestions });
+      const res = await api.sendMessage({ conversation_id: conversationId, message: t,
+        ...(attached.length ? { attachment_ids: attached.map((f) => f.attachment_id) } : {}) });
+      if (attached.length) setFiles((prev) => [...prev, ...attached]);
+      push({ role: "assistant", text: res.reply, agent: res.agent, tool: res.tool, attachments: res.attachments,
+        suggestions: res.suggestions, safety: res.safety, usage: res.usage });
       if (res.tool === "cart") refresh();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Something went wrong. Please try again.");
@@ -77,12 +111,13 @@ export function Providers({ children }: { children: React.ReactNode }) {
 
   const reset = useCallback(() => {
     setConversationId("conv_" + uid());
-    setMessages([greeting()]);
+    setMessages([greeting(firstName)]);
+    setFiles([]);
     setError(null);
-  }, []);
+  }, [firstName]);
 
-  const chat = useMemo(() => ({ conversationId, messages, pending, error, send, push, reset, drawerOpen, setDrawerOpen }),
-    [conversationId, messages, pending, error, send, push, reset, drawerOpen]);
+  const chat = useMemo(() => ({ conversationId, messages, pending, error, send, files, push, reset, drawerOpen, setDrawerOpen }),
+    [conversationId, messages, pending, error, send, files, push, reset, drawerOpen]);
 
   return (
     <CartContext.Provider value={{ cart, count, setCart, refresh }}>
@@ -91,6 +126,11 @@ export function Providers({ children }: { children: React.ReactNode }) {
   );
 }
 
+export const useUser = () => {
+  const c = useContext(UserContext);
+  if (!c) throw new Error("useUser outside Providers");
+  return c;
+};
 export const useCart = () => {
   const c = useContext(CartContext);
   if (!c) throw new Error("useCart outside Providers");

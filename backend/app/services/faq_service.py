@@ -25,6 +25,7 @@ from pathlib import Path
 
 from app.config import get_settings
 from app.errors import ConflictError, NotFoundError
+from app.rag.embeddings import get_embedder, keyword_tokens
 from app.rag.vector_store import FaqVectorStore
 from app.schemas.faqs import Faq, FaqCreate, FaqSaveResult, KnowledgeStats
 from app.utils import now_iso, short_id
@@ -95,10 +96,39 @@ def load_faqs() -> list[Faq]:
 
 # ---- retrieval ------------------------------------------------------------------------------
 
+_stores: dict[tuple[str, str], FaqVectorStore] = {}
+_stores_lock = threading.Lock()
+
+
+def _documents_signature() -> tuple:
+    """Changes whenever an FAQ document is added, removed or edited (by the app or by hand)."""
+    folder = get_settings().faqs_dir
+    if not folder.exists():
+        return ()
+    return tuple((p.name, p.stat().st_mtime_ns, p.stat().st_size) for p in sorted(folder.glob("*.md")))
+
+
 def _store() -> FaqVectorStore:
-    store = FaqVectorStore()
-    store.sync(load_faqs())
+    """The one shared vector store for the current data folder and embedder. It re-syncs with the
+    documents only when they changed, so every caller (REST routes, agents) sees new answers at once
+    and a search doesn't re-read and re-check every document."""
+    s, embedder = get_settings(), get_embedder()
+    key = (str(s.vector_db_dir), embedder.name)
+    with _stores_lock:
+        store = _stores.get(key)
+        if store is None:
+            store = _stores[key] = FaqVectorStore(embedder)
+        signature = _documents_signature()
+        if store.synced_signature != signature:
+            store.sync(load_faqs())
+            store.synced_signature = signature
     return store
+
+
+def reset_store_cache() -> None:
+    """Forget the shared stores (tests use a new data folder each time)."""
+    with _stores_lock:
+        _stores.clear()
 
 
 def _keyword_search(query: str, faqs: list[Faq]) -> list[Faq]:
@@ -113,17 +143,40 @@ def _keyword_search(query: str, faqs: list[Faq]) -> list[Faq]:
     return [f for _, f in scored]
 
 
-def semantic_search(query: str, k: int = 5, category: str | None = None,
-                    kind: str | None = None) -> tuple[list[Faq], object]:
-    """Vector search. Returns (matches with scores, embedder) so callers can apply its thresholds.
-    kind="q" compares with FAQ questions only."""
+def semantic_search(query: str, k: int = 5, category: str | None = None, kind: str | None = None,
+                    mode: str | None = None) -> tuple[list[Faq], object]:
+    """Knowledge-base search (hybrid or dense, see RAG_RETRIEVAL). Returns (matches with similarity
+    scores, embedder) so callers can apply its thresholds. kind="q" compares with FAQ questions only."""
     store = _store()
-    return store.search(query, k=k, category=category, kind=kind), store.embedder
+    return store.search(query, k=k, category=category, kind=kind, mode=mode), store.embedder
+
+
+def keyword_match(query: str, faq: Faq) -> bool:
+    """Every keyword of the query (stop words removed) appears in the FAQ. Short exact-term queries
+    ("American Express", "PCI compliant") can score below the similarity threshold although the FAQ
+    is exactly about them; this lets hybrid retrieval keep them."""
+    words = set(keyword_tokens(query))
+    return bool(words) and words <= set(keyword_tokens(f"{faq.question} {faq.category} {faq.answer}"))
+
+
+def verdict(query: str, matches: list[Faq], embedder, hybrid: bool | None = None) -> tuple[str, list[Faq]]:
+    """("strong" | "weak" | "none", the matches worth showing). strong = the top FAQ's similarity says it
+    answers the question; weak = related (by similarity, or, in hybrid mode, by an exact keyword match)."""
+    hybrid = get_settings().rag_retrieval != "dense" if hybrid is None else hybrid
+
+    def related(f: Faq) -> bool:
+        return (f.score or 0) >= embedder.weak_match or (hybrid and keyword_match(query, f))
+
+    if not matches:
+        return "none", []
+    top = matches[0]
+    label = "strong" if (top.score or 0) >= embedder.strong_match else "weak" if related(top) else "none"
+    return label, [f for f in matches if related(f)]
 
 
 def search_faqs(query: str = "", category: str | None = None, limit: int | None = None) -> list[Faq]:
-    """Help-center search: everything when the query is empty, otherwise RAG results above the
-    'related' threshold, best first. Falls back to keyword search if the vector store fails."""
+    """Help-center search: everything when the query is empty, otherwise the related RAG results
+    (see verdict), best first. Falls back to keyword search if the vector store fails."""
     if not query.strip():
         faqs = load_faqs()
         if category:
@@ -131,7 +184,7 @@ def search_faqs(query: str = "", category: str | None = None, limit: int | None 
         return faqs[:limit] if limit else faqs
     try:
         matches, embedder = semantic_search(query, k=limit or 10, category=category)
-        return [m for m in matches if (m.score or 0) >= embedder.weak_match]
+        return verdict(query, matches, embedder)[1]
     except Exception:
         log.exception("Vector search failed; using keyword search")
         faqs = [f for f in load_faqs() if not category or f.category.lower() == category.lower()]

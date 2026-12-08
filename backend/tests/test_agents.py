@@ -1,37 +1,57 @@
-"""The AutoGen team end to end, with a scripted model instead of OpenAI.
+"""The CrewAI flow end to end, with a scripted model instead of OpenAI.
 
-ReplayChatCompletionClient returns the given completions in order, whichever agent asks, so each
-test scripts the whole run: Managing Agent handoff -> specialist tool call(s) -> specialist reply.
-Real Swarm, real handoffs, real tools, real xlsx files (in a temp folder).
+ScriptedLLM returns the given responses in order, whichever agent asks, so each test scripts the
+whole run: Managing Agent handoff -> specialist tool call(s) -> specialist reply.
+Real CrewAI agents, crews and flow, real handoffs, real tools, real xlsx files (in a temp folder).
 """
 
 import asyncio
 import json
+from typing import Any
 
-from autogen_core.models import CreateResult, RequestUsage
-from autogen_core import FunctionCall
-from autogen_ext.models.replay import ReplayChatCompletionClient
+from crewai.llms.base_llm import BaseLLM
+from pydantic import PrivateAttr
 
 from app.agents.runner import conversations, run_chat
 from app.schemas.chat import ChatRequest
 
-MODEL_INFO = {"vision": False, "function_calling": True, "json_output": True, "family": "unknown",
-              "structured_output": True}
-USAGE = RequestUsage(prompt_tokens=0, completion_tokens=0)
+
+class ScriptedLLM(BaseLLM):
+    """Plays back a script: a list of tool calls (CrewAI native tool-call format) or a final text."""
+
+    _script: list[Any] = PrivateAttr(default_factory=list)
+    calls: list[list[dict]] = []  # the messages of every call, for assertions
+
+    def __init__(self, script: list[Any], **kwargs: Any):
+        super().__init__(model="scripted", **kwargs)
+        self._script = list(script)
+        self.calls = []
+
+    def supports_function_calling(self) -> bool:
+        return True
+
+    def call(self, messages, tools=None, callbacks=None, available_functions=None,
+             from_task=None, from_agent=None, response_model=None):
+        self.calls.append(messages if isinstance(messages, list) else [{"role": "user", "content": messages}])
+        if not self._script:
+            raise AssertionError("ScriptedLLM: the script ran out of responses")
+        return self._script.pop(0)
+
+    async def acall(self, *args, **kwargs):
+        return self.call(*args, **kwargs)
 
 
-def call(name: str, **args) -> CreateResult:
-    fc = FunctionCall(id=f"call_{name}", name=name, arguments=json.dumps(args))
-    return CreateResult(finish_reason="function_calls", content=[fc], usage=USAGE, cached=False)
+def call(name: str, **args) -> list[dict]:
+    return [{"id": f"call_{name}", "type": "function", "function": {"name": name, "arguments": json.dumps(args)}}]
 
 
-def text(content: str) -> CreateResult:
-    return CreateResult(finish_reason="stop", content=content, usage=USAGE, cached=False)
+def text(content: str) -> str:
+    return content
 
 
 def run(message: str, script: list, conversation_id: str = "t1"):
-    client = ReplayChatCompletionClient(script, model_info=MODEL_INFO)
-    return asyncio.run(run_chat(ChatRequest(conversation_id=conversation_id, message=message), model_client=client))
+    llm = ScriptedLLM(script)
+    return asyncio.run(run_chat(ChatRequest(conversation_id=conversation_id, message=message), llm=llm))
 
 
 def test_order_question_routes_to_order_agent(client):
@@ -95,7 +115,7 @@ def test_smalltalk_answered_by_managing_agent(client):
 
 def test_history_is_kept_per_conversation(client):
     run("hi!", [text("Hi Alex!")], conversation_id="hist")
-    history = asyncio.run(conversations.get("hist"))
+    history = asyncio.run(conversations.get("u01:hist"))
     assert history == [("user", "hi!"), ("assistant", "Hi Alex!")]
 
 
@@ -107,7 +127,7 @@ def test_second_turn_with_history_still_starts_at_managing(client):
         text("You can return items within 30 days of delivery."),
     ], conversation_id="two")
     assert res.route == ["managing_agent", "support_agent"] and res.agent == "support"
-    assert len(asyncio.run(conversations.get("two"))) == 4
+    assert len(asyncio.run(conversations.get("u01:two"))) == 4
 
 
 def test_relative_day():
@@ -171,8 +191,8 @@ def test_cart_add_appends_row_and_remove_deletes_it(client):
     from app.config import get_settings
 
     def cart_rows():
-        wb = load_workbook(get_settings().cart_path)
-        return [r for r in wb["cart"].iter_rows(min_row=2, values_only=True)], \
+        wb = load_workbook(get_settings().cart_path)  # Alex's rows only: other test profiles have carts too
+        return [r for r in wb["cart"].iter_rows(min_row=2, values_only=True) if r[8] == "u01"], \
             [r for r in wb["cart_log"].iter_rows(min_row=2, values_only=True)]
 
     rows, log = cart_rows()

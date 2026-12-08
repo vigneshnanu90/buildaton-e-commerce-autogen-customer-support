@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { cards, chat, newConversation, orderIds } from "../../helpers/chat";
-import { readSheet, resetData } from "../../helpers/data";
+import { cartRows, readSheet, resetData } from "../../helpers/data";
 import { tc } from "../../helpers/tc";
 
 test.beforeEach(() => resetData());
@@ -58,10 +58,10 @@ tc("AGT-MGR-06", "Off-topic question: no data is changed and nothing is learned"
   type: "edge", req: ["REQ-MANAGE", "REQ-FAQ"],
   expected: "'What's the capital of France?' changes no order/cart rows and is not saved to the FAQ knowledge base",
 }, async ({ request }) => {
-  const cartBefore = await readSheet("cart.xlsx", "cart");
+  const cartBefore = await cartRows();
   const r = await chat(request, newConversation("offtopic"), "What's the capital of France?");
   expect(cards(r, "knowledge_saved").filter((c) => c.created)).toHaveLength(0);
-  expect(await readSheet("cart.xlsx", "cart")).toEqual(cartBefore);
+  expect(await cartRows()).toEqual(cartBefore);
   expect((await (await request.get("/api/faqs/stats")).json()).learned).toBe(0);
 });
 

@@ -12,17 +12,22 @@ const root = path.resolve(here, "..", "..");
 const results = JSON.parse(readFileSync(path.join(here, "..", "results", "results.json"), "utf8"));
 
 const REQUIREMENTS = {
-  "REQ-UI": "UI (assignment: Streamlit; built with Next.js): answers, orders, cart, FAQs, escalation",
+  "REQ-UI": "UI (Next.js): answers, orders, cart, FAQs, escalation",
   "REQ-API": "FastAPI: POST / PUT / GET / DELETE routes, validation and error codes",
   "REQ-MANAGE": "Managing Agent routes each message to the Order Agent or the Support Agent",
   "REQ-CART": "Order Agent · Cart queries (append): add appends a row to cart.xlsx, remove deletes it",
   "REQ-ORDERS": "Order Agent · Order queries (xlsx): answers from orders.xlsx; cancel / delete change it",
   "REQ-FAQ": "Support Agent · FAQ documents: answers from the FAQ knowledge base (RAG), learns new answers",
   "REQ-GMAIL": "Support Agent · Gmail escalation: hand-off to a human support ticket",
+  "REQ-ATTACH": "Chat attachments: PNG/JPG/PDF ≤ 5 MB, type and size checks, emailed with the escalation",
+  "REQ-USERS": "10 test profiles: orders, cart, tickets and chat scoped per user, isolated within a request",
+  "REQ-SAFETY": "Safety gate (valid & safe?): prompt injection, abuse and personal data refused and logged",
+  "REQ-DEDUPE": "Duplicate escalations: a second ticket for the same issue within 24 hours is refused",
+  "REQ-CATALOG": "200-product catalog with brands and stock; substitutes from other brands when out of stock",
 };
 const PROJECTS = {
   api: { title: "FastAPI (API automation)", note: "Playwright `request` against the real FastAPI on an isolated copy of the xlsx data. No LLM." },
-  agents: { title: "AutoGen agents through the API (live OpenAI)", note: "Real messages to `POST /api/chat`; checks the route between agents, the tool used, the cards returned and the rows changed in the Excel files." },
+  agents: { title: "CrewAI agents through the API (live OpenAI)", note: "Real messages to `POST /api/chat`; checks the route between agents, the tool used, the cards returned and the rows changed in the Excel files." },
   ui: { title: "UI (browser automation)", note: "Playwright drives the Next.js UI (production build) wired to the same FastAPI + agents." },
 };
 
@@ -100,7 +105,7 @@ L.push(`| Test tool | Playwright ${sh("npx playwright --version").replace("Versi
 L.push(`| Browser | ${results.config.metadata?.browser ?? (process.env.PW_CHANNEL ? `Google Chrome (channel ${process.env.PW_CHANNEL})` : "Chromium (Playwright)")}, 1440×1000 desktop + 390×844 mobile case |`);
 L.push(`| UI | Next.js 16 production build on http://localhost:3100, \`NEXT_PUBLIC_USE_MOCK=false\` |`);
 L.push(`| API | FastAPI (uvicorn) on http://localhost:8100 |`);
-L.push(`| Agents | AutoGen 0.7.5 Swarm on OpenAI \`${envModel}\` (real calls, no mocks) |`);
+L.push(`| Agents | CrewAI 1.15.50 (3 agents, one-task crews, routed by a Flow) on OpenAI \`${envModel}\` (real calls, no mocks) |`);
 L.push(`| RAG | ChromaDB vector store, OpenAI \`text-embedding-3-small\` embeddings |`);
 L.push(`| Data | Isolated copy in \`e2e/.data\`, reset to the sample data before every test (16 orders, 2 cart items, 50 FAQs) |`);
 L.push(`| Gmail | Credentials switched off for the run, so tickets are stored with status \`queued\` and no real email is sent |`);
@@ -144,7 +149,6 @@ L.push("- **Isolation:** Playwright starts its own FastAPI (port 8100, data in `
 L.push("- **Ground truth:** after each action the tests read `orders.xlsx`, `cart.xlsx` and `escalations.xlsx` straight from disk, so \"append\" and \"delete\" are checked in the Excel files themselves, not only through the API.");
 L.push("- **Agent checks** don't depend on exact wording: they assert the route between agents, the tool used, the cards returned, the data changed, and key facts in the reply (an order ID, a tracking number, \"5-7 business days\").");
 L.push("- **Retries:** LLM output can vary between runs, so agent and UI cases get one retry. A case that passes only on the retry is shown as ⚠️ above, not hidden.");
-L.push("- **Scope:** the assignment names Streamlit for the UI; this project's UI is Next.js, so the UI suite targets it.", "");
 L.push("## Run it yourself", "");
 L.push("```bash", "# prerequisites: backend/.venv with requirements installed, backend/.env with OPENAI_API_KEY, frontend/node_modules", "cd e2e", "npm install", "npx playwright install chromium   # or set PW_CHANNEL=chrome to use an installed Chrome", "npx playwright test               # all suites: api, agents, ui", "npm run report                    # rewrites ../TEST_REPORT.md from the results", "```", "");
 L.push("The full HTML report (traces and screenshots of failures) is written to `e2e/playwright-report/` (`npx playwright show-report`).", "");

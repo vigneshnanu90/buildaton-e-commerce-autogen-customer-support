@@ -2,7 +2,42 @@
 // GUESS: field names are proposals; align them with the Pydantic models when the backend is built.
 
 export type AgentName = "managing" | "order" | "support";
-export type AgentTool = "cart" | "orders_xlsx" | "faq_docs" | "gmail_escalation" | "router";
+export type AgentTool = "cart" | "orders_xlsx" | "faq_docs" | "gmail_escalation" | "router" | "safety_gate";
+/** Why the safety gate refused a message (no agent saw it). */
+export type SafetyCategory = "invalid" | "prompt_injection" | "abuse" | "pii";
+
+/** One of the 10 test customers. The UI sends the chosen one as the X-User-Id header. */
+export interface Profile {
+  user_id: string;
+  name: string;
+  email: string;
+  city: string;
+  address: string;
+  avatar: string;
+}
+
+export interface Product {
+  product_id: string;
+  name: string;
+  image: string;
+  price: number;
+  category?: string | null;
+  description?: string | null;
+  brand?: string | null;
+  product_type?: string | null;
+  stock?: number | null;
+  in_stock: boolean;
+}
+
+/** A file attached in chat as proof (PNG, JPG or PDF, max 5 MB). */
+export interface UploadedFile {
+  attachment_id: string;
+  filename: string;
+  content_type: "image/png" | "image/jpeg" | "application/pdf";
+  size: number;
+  conversation_id?: string | null;
+  created_at: string;
+}
 
 export type OrderStatus = "placed" | "processing" | "shipped" | "out_for_delivery" | "delivered" | "cancelled";
 export type PaymentStatus = "paid" | "pending" | "refunded" | "failed";
@@ -79,6 +114,7 @@ export interface EscalationRequest {
   message: string;
   order_id?: string;
   conversation_id?: string;
+  attachment_ids?: string[];
 }
 
 export interface EscalationTicket {
@@ -87,6 +123,7 @@ export interface EscalationTicket {
   channel: "gmail";
   created_at: string;
   expected_response: string;
+  attachments?: string[]; // file names emailed with the ticket
 }
 
 /** Rich content the assistant can attach under a text reply. */
@@ -96,11 +133,13 @@ export type ChatAttachment =
   | { type: "faq"; faqs: Faq[]; match?: "strong" | "weak" | "none" | null; retrieval?: "vector" | "keyword" | null; used?: boolean }
   | { type: "knowledge_saved"; faq: Faq; created: boolean }
   | { type: "escalation_form"; order_id?: string }
-  | { type: "escalation_ticket"; ticket: EscalationTicket };
+  | { type: "escalation_ticket"; ticket: EscalationTicket; duplicate?: boolean }
+  | { type: "products"; products: Product[]; out_of_stock?: Product | null };
 
 export interface ChatRequest {
   conversation_id: string;
   message: string;
+  attachment_ids?: string[];
 }
 
 export interface ChatResponse {
@@ -111,8 +150,18 @@ export interface ChatResponse {
   intent?: string;
   attachments?: ChatAttachment[];
   suggestions?: string[];
-  engine?: "agents" | "rules"; // AutoGen team, or the backend's offline keyword router
+  engine?: "agents" | "rules"; // CrewAI crew, or the backend's offline keyword router
   route?: string[];            // agents that took part, e.g. ["managing_agent", "order_agent"]
+  safety?: SafetyCategory | null; // set when the safety gate refused the message
+  files?: UploadedFile[];         // attachments that came with the message
+  usage?: TokenUsage | null;      // LLM tokens for this reply (agents engine only)
+}
+
+export interface TokenUsage {
+  prompt_tokens: number;
+  completion_tokens: number;
+  total_tokens: number;
+  llm_calls: number;
 }
 
 export interface ChatMessage {
@@ -124,4 +173,7 @@ export interface ChatMessage {
   tool?: AgentTool;
   attachments?: ChatAttachment[];
   suggestions?: string[];
+  files?: UploadedFile[];        // user message: files sent with it
+  safety?: SafetyCategory | null; // assistant message: the safety gate refused the user's message
+  usage?: TokenUsage | null;      // assistant message: LLM tokens spent on it
 }

@@ -1,4 +1,6 @@
-import type { Cart, ChatRequest, ChatResponse, EscalationRequest, EscalationTicket, Faq, KnowledgeStats, Order } from "../types";
+import type {
+  Cart, ChatRequest, ChatResponse, EscalationRequest, EscalationTicket, Faq, KnowledgeStats, Order, Product, Profile, UploadedFile,
+} from "../types";
 import { httpApi } from "./http";
 import { mockApi } from "./mock";
 
@@ -14,6 +16,10 @@ export interface SupportApi {
   searchFaqs(q?: string): Promise<Faq[]>;
   faqStats(): Promise<KnowledgeStats>;
   escalate(req: EscalationRequest): Promise<EscalationTicket>;
+  listUsers(): Promise<Profile[]>;
+  searchProducts(opts?: { q?: string; category?: string; inStock?: boolean }): Promise<Product[]>;
+  substitutes(product_id: string): Promise<Product[]>;
+  uploadAttachment(file: File, conversation_id?: string): Promise<UploadedFile>;
 }
 
 export const USE_MOCK = process.env.NEXT_PUBLIC_USE_MOCK !== "false";

@@ -38,6 +38,14 @@ def relative_day(value: str | None, today: date | None = None) -> str | None:
     return f"{day_only(value)} ({label})"
 
 
+def is_overdue(status: str, eta: str | None, today: date | None = None) -> bool:
+    """An open order whose expected delivery day has already passed (it is running late)."""
+    dt = parse_iso(eta)
+    if not dt or status in ("delivered", "cancelled"):
+        return False
+    return dt.astimezone(timezone.utc).date() < (today or datetime.now(timezone.utc).date())
+
+
 def money(amount: float, currency: str = "USD") -> str:
     symbol = {"USD": "$", "EUR": "€", "GBP": "£", "INR": "₹"}.get(currency, currency + " ")
     return f"{symbol}{amount:,.2f}"

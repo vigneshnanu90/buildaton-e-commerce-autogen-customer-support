@@ -1,9 +1,11 @@
-"""Runs the AutoGen team for one chat message and turns the run into a ChatResponse for the UI.
+"""Runs the CrewAI flow for one chat message and turns the run into a ChatResponse for the UI.
 
-- Each request builds a fresh Swarm, so the Managing Agent always speaks first.
-- The conversation so far (last N turns, kept in memory per conversation_id) is passed in as the task.
-- Tool results become UI attachments (order / cart / FAQ / escalation cards); the agent that wrote the
-  final text and the last tool used fill `agent` and `tool`, which drive the "Behind the reply" trace.
+- Each request builds a fresh SupportFlow (and agents), so the Managing Agent always speaks first.
+- The conversation so far (last N turns, kept in memory per user and conversation_id) goes into the task.
+  The key includes the user, so two test profiles reusing a conversation_id never share history.
+- Tool results from the run log become UI attachments (order / cart / FAQ / escalation cards); the agent
+  that wrote the final text and the last tool used fill `agent` and `tool`, which drive the
+  "Behind the reply" trace.
 """
 
 import asyncio
@@ -13,22 +15,24 @@ import logging
 from collections import OrderedDict, deque
 from functools import lru_cache
 
-from autogen_agentchat.messages import HandoffMessage, TextMessage, ToolCallExecutionEvent
-from autogen_core.models import ChatCompletionClient
-from autogen_ext.models.openai import OpenAIChatCompletionClient
+from crewai import LLM
+from crewai.llms.base_llm import BaseLLM
 from pydantic import ValidationError
 
-from app.agents.team import AGENT_LABEL, MANAGING, build_team
-from app.agents.tools import TOOL_SOURCE
+from app.agents.crew import AGENT_LABEL, MANAGING, RunLog, SupportFlow
+from app.agents.tools import CONVERSATION, TOOL_SOURCE
 from app.config import get_settings
 from app.schemas.cart import Cart
+from app.schemas.cart import Product
 from app.schemas.chat import (
     CartAttachment, ChatRequest, ChatResponse, EscalationFormAttachment, EscalationTicketAttachment,
-    FaqAttachment, KnowledgeSavedAttachment, OrderAttachment,
+    FaqAttachment, KnowledgeSavedAttachment, OrderAttachment, ProductsAttachment, TokenUsage,
 )
+from app.agents.suggestions import order_suggestions
 from app.schemas.escalations import EscalationTicket
 from app.schemas.faqs import Faq
 from app.schemas.orders import Order
+from app.users import current_user
 from app.utils import short_id
 
 log = logging.getLogger(__name__)
@@ -43,12 +47,14 @@ SUGGESTIONS = {
 
 
 @lru_cache
-def get_model_client() -> ChatCompletionClient:
+def get_llm() -> BaseLLM:
     s = get_settings()
-    kwargs = {"model": s.openai_model, "api_key": s.openai_api_key, "parallel_tool_calls": False}
+    kwargs = {"model": s.openai_model, "api_key": s.openai_api_key, "timeout": s.openai_timeout_s}
+    if s.openai_temperature is not None:
+        kwargs["temperature"] = s.openai_temperature
     if s.openai_base_url:
         kwargs["base_url"] = s.openai_base_url
-    return OpenAIChatCompletionClient(**kwargs)
+    return LLM(**kwargs)
 
 
 # ---- conversation memory ----------------------------------------------------------------------
@@ -92,9 +98,21 @@ def _attachment(tool: str, content: str):
         data = json.loads(content)
     except json.JSONDecodeError:
         return []
-    if isinstance(data, dict) and data.get("error"):
-        return []
     try:
+        if isinstance(data, dict) and data.get("error"):
+            # errors that still carry something to show: substitutes for an out-of-stock product,
+            # or the open ticket that a duplicate escalation was refused for
+            if data.get("substitutes"):
+                return [ProductsAttachment(products=[Product.model_validate(p) for p in data["substitutes"]],
+                                           out_of_stock=Product.model_validate(data["product"]) if data.get("product") else None)]
+            if data.get("ticket"):
+                return [EscalationTicketAttachment(ticket=EscalationTicket.model_validate(data["ticket"]), duplicate=True)]
+            return []
+        if tool == "find_substitutes" and data.get("substitutes") is not None:
+            return [ProductsAttachment(products=[Product.model_validate(p) for p in data["substitutes"]],
+                                       out_of_stock=Product.model_validate(data["product"]) if not data.get("in_stock") else None)]
+        if tool == "list_products" and isinstance(data, list) and data:
+            return [ProductsAttachment(products=[Product.model_validate(p) for p in data[:6]])]
         if tool in ("get_order", "place_order", "update_shipping_address", "cancel_order"):
             return [OrderAttachment(order=Order.model_validate(data))]
         if tool in ("list_my_orders", "find_orders"):
@@ -107,6 +125,9 @@ def _attachment(tool: str, content: str):
         if tool == "record_answer" and data.get("faq"):
             return [KnowledgeSavedAttachment(faq=Faq.model_validate(data["faq"]), created=data["created"])]
         if tool == "show_escalation_form":
+            if data.get("existing_ticket"):
+                return [EscalationTicketAttachment(ticket=EscalationTicket.model_validate(data["existing_ticket"]),
+                                                   duplicate=True)]
             return [EscalationFormAttachment(order_id=data.get("order_id"))]
         if tool == "escalate_to_human":
             return [EscalationTicketAttachment(ticket=EscalationTicket.model_validate(data))]
@@ -127,7 +148,15 @@ def _mentioned(order: Order, reply: str) -> bool:
     return bool(words) and sum(w in text for w in words) >= min(2, len(words))
 
 
-def _to_response(messages) -> ChatResponse:
+def _suggestions(source: str | None, attachments: list) -> list[str]:
+    """Chips under the reply. For a reply about one order they follow its status (see order_suggestions)."""
+    orders = [a.order for a in attachments if a.type == "order"]
+    if source == "orders_xlsx" and len(orders) == 1:
+        return order_suggestions(orders[0])
+    return SUGGESTIONS.get(None if source == "router" else source, SUGGESTIONS[None])
+
+
+def _to_response(log: RunLog) -> ChatResponse:
     route: list[str] = []
     last_tool: str | None = None
     attachments: dict[str, object] = {}  # one card per kind (orders by id); later results win
@@ -136,31 +165,28 @@ def _to_response(messages) -> ChatResponse:
     listed: list[str] = []      # order cards that came from a list/search, not a single-order lookup
     deleted: set[str] = set()
 
-    for m in messages:
-        if m.source in AGENT_LABEL and (not route or route[-1] != m.source):
-            route.append(m.source)
-        if isinstance(m, ToolCallExecutionEvent):
-            for result in m.content:
-                if result.is_error or result.name.startswith("transfer_to_"):  # handoffs aren't data tools
-                    continue
-                last_tool = result.name
-                if result.name == "record_answer":
-                    answered_from_faq = _json(result.content).get("based_on") == "faq"
-                if result.name == "delete_order" and _json(result.content).get("deleted"):
-                    deleted.add(f"order:{_json(result.content)['order_id']}")
-                for a in _attachment(result.name, result.content):
-                    key = f"order:{a.order.order_id}" if a.type == "order" else a.type
-                    if result.name in LIST_TOOLS:
-                        if key not in attachments:
-                            listed.append(key)
-                    elif key in listed:
-                        listed.remove(key)  # looked up on its own: always show it
-                    attachments.pop(key, None)
-                    attachments[key] = a
-        elif isinstance(m, TextMessage) and m.source in AGENT_LABEL:
-            reply, speaker = m.content, m.source
-        elif isinstance(m, HandoffMessage):
-            speaker = m.target
+    for step in log.steps:
+        if step.agent in AGENT_LABEL and (not route or route[-1] != step.agent):
+            route.append(step.agent)
+        if step.kind == "tool" and not step.is_error:
+            last_tool = step.name
+            if step.name == "record_answer":
+                answered_from_faq = _json(step.content).get("based_on") == "faq"
+            if step.name == "delete_order" and _json(step.content).get("deleted"):
+                deleted.add(f"order:{_json(step.content)['order_id']}")
+            for a in _attachment(step.name, step.content):
+                key = f"order:{a.order.order_id}" if a.type == "order" else a.type
+                if step.name in LIST_TOOLS:
+                    if key not in attachments:
+                        listed.append(key)
+                elif key in listed:
+                    listed.remove(key)  # looked up on its own: always show it
+                attachments.pop(key, None)
+                attachments[key] = a
+        elif step.kind == "reply":
+            reply, speaker = step.content, step.agent
+        elif step.kind == "handoff":
+            speaker = step.name
 
     for key in deleted:  # no card for an order that no longer exists
         attachments.pop(key, None)
@@ -182,20 +208,28 @@ def _to_response(messages) -> ChatResponse:
         tool=source,
         intent=last_tool or ("smalltalk" if speaker == MANAGING else None),
         attachments=list(attachments.values()),
-        suggestions=SUGGESTIONS.get(None if source == "router" else source, SUGGESTIONS[None]),
+        suggestions=_suggestions(source, list(attachments.values())),
         engine="agents",
         route=route,
+        usage=TokenUsage(**log.usage) if log.usage else None,
     )
 
 
-async def run_chat(req: ChatRequest, model_client: ChatCompletionClient | None = None) -> ChatResponse:
-    history = await conversations.get(req.conversation_id)
-    task = [TextMessage(content=text, source=role) for role, text in history]
-    task.append(TextMessage(content=req.message, source="user"))
+async def run_chat(req: ChatRequest, llm: BaseLLM | None = None, note: str = "") -> ChatResponse:
+    """`note` is appended to the customer's message for the agents (e.g. which files were attached)."""
+    key = f"{current_user().user_id}:{req.conversation_id}"
+    history = await conversations.get(key)
+    message = req.message + note
 
-    team = build_team(model_client or get_model_client())
-    result = await team.run(task=task)
-    response = _to_response(result.messages[len(task):])
+    token = CONVERSATION.set(req.conversation_id)
+    try:
+        flow = SupportFlow(llm or get_llm())  # its tools capture the user and conversation set here
+        # bounded: a hung LLM call raises TimeoutError, which chat_service turns into the rules fallback
+        await asyncio.wait_for(flow.kickoff_async(inputs={"message": message, "history": history}),
+                               get_settings().chat_timeout_s)
+    finally:
+        CONVERSATION.reset(token)
+    response = _to_response(flow.log)
 
-    await conversations.append(req.conversation_id, ("user", req.message), ("assistant", response.reply))
+    await conversations.append(key, ("user", message), ("assistant", response.reply))
     return response

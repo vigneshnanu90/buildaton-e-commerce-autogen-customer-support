@@ -3,8 +3,8 @@
  * simple keyword rules so the UI can show which agent and tool would answer.
  * Delete this file's use (NEXT_PUBLIC_USE_MOCK=false) once the real backend is up.
  */
-import { CATALOG, CUSTOMER, FAQS, INITIAL_CART, ORDERS } from "../mock-data";
-import type { Cart, ChatResponse, Faq } from "../types";
+import { CATALOG, CUSTOMER, FAQS, INITIAL_CART, ORDERS, PROFILES } from "../mock-data";
+import type { Cart, ChatResponse, Faq, Product } from "../types";
 import { dayOnly, money, STATUS_LABEL, uid } from "../format";
 import type { SupportApi } from "./index";
 
@@ -138,6 +138,19 @@ export const mockApi: SupportApi = {
     await delay(900);
     return { ticket_id: "ESC-" + Math.floor(100000 + Math.random() * 900000), status: "sent", channel: "gmail",
       created_at: new Date().toISOString(), expected_response: "within 24 hours" };
+  },
+  async listUsers() { await delay(100); return clone(PROFILES); },
+  async searchProducts({ q = "" } = {}) {
+    await delay(200);
+    const words = q.toLowerCase().split(/\W+/).filter(Boolean);
+    const all: Product[] = CATALOG.map((p) => ({ ...p, in_stock: true }));
+    return all.filter((p) => words.every((w) => p.name.toLowerCase().includes(w)));
+  },
+  async substitutes() { await delay(200); return []; },
+  async uploadAttachment(file, conversation_id) {
+    await delay(300);
+    return { attachment_id: "att_" + uid(), filename: file.name, size: file.size, conversation_id,
+      content_type: file.type as "image/png" | "image/jpeg" | "application/pdf", created_at: new Date().toISOString() };
   },
 };
 

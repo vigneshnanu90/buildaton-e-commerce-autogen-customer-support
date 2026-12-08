@@ -1,7 +1,21 @@
-import type { Cart, Faq, Order } from "./types";
+import type { Cart, Faq, Order, Profile } from "./types";
 
 // Phase-1 sample data. GUESS: mirrors what the orders .xlsx and FAQ documents might contain.
-export const CUSTOMER = { name: "Alex", email: "alex@example.com" };
+
+/** The 10 test profiles (same as backend/app/users.py). Used before /api/users answers, and in mock mode. */
+export const PROFILES: Profile[] = [
+  { user_id: "u01", name: "Alex", email: "alex@example.com", city: "London", address: "221B Baker Street, London", avatar: "🧑" },
+  { user_id: "u02", name: "Priya Sharma", email: "priya@example.com", city: "Bengaluru", address: "14 MG Road, Bengaluru", avatar: "👩" },
+  { user_id: "u03", name: "Marcus Lee", email: "marcus@example.com", city: "Toronto", address: "88 King Street West, Toronto", avatar: "👨" },
+  { user_id: "u04", name: "Sofia Rossi", email: "sofia@example.com", city: "Milan", address: "Via Roma 12, Milan", avatar: "👩‍🦰" },
+  { user_id: "u05", name: "Daniel Okafor", email: "daniel@example.com", city: "Lagos", address: "5 Admiralty Way, Lagos", avatar: "👨🏿" },
+  { user_id: "u06", name: "Emma Johansson", email: "emma@example.com", city: "Stockholm", address: "Drottninggatan 40, Stockholm", avatar: "👱‍♀️" },
+  { user_id: "u07", name: "Kenji Tanaka", email: "kenji@example.com", city: "Tokyo", address: "2-1 Dogenzaka, Shibuya, Tokyo", avatar: "🧑‍💻" },
+  { user_id: "u08", name: "Olivia Brown", email: "olivia@example.com", city: "New York", address: "350 Fifth Avenue, New York", avatar: "👩‍🎤" },
+  { user_id: "u09", name: "Lucas Silva", email: "lucas@example.com", city: "São Paulo", address: "Avenida Paulista 1000, São Paulo", avatar: "🧔" },
+  { user_id: "u10", name: "Aisha Khan", email: "aisha@example.com", city: "Dubai", address: "12 Sheikh Zayed Road, Dubai", avatar: "👩‍🦱" },
+];
+export const CUSTOMER = PROFILES[0];
 
 export const ORDERS: Order[] = [
   {

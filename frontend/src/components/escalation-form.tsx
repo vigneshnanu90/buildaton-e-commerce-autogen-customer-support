@@ -1,16 +1,31 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CheckCircle2, Loader2, Mail, Send } from "lucide-react";
+import { CheckCircle2, Clock, Loader2, Mail, Paperclip, Send } from "lucide-react";
 import { api } from "@/lib/api";
-import { CUSTOMER } from "@/lib/mock-data";
+import { ApiError } from "@/lib/api/http";
 import type { EscalationTicket, Order } from "@/lib/types";
+import { useChat, useUser } from "./providers";
+import { AttachButton, FileChip, UploadStatus, useUploader } from "./uploads";
 
 /** What the customer filled in, shown on the confirmation so it's clear the form above was sent. */
 type SentForm = { subject: string; order_id?: string };
 
-export function TicketConfirmation({ ticket, sent, compact = false }: { ticket: EscalationTicket; sent?: SentForm; compact?: boolean }) {
+export function TicketConfirmation({ ticket, sent, compact = false, duplicate = false }: {
+  ticket: EscalationTicket; sent?: SentForm; compact?: boolean; duplicate?: boolean;
+}) {
   const emailed = ticket.status === "sent";
+  if (duplicate)
+    return (
+      <div className={`rounded-xl border border-amber/30 bg-amber/10 ${compact ? "p-3" : "p-5"}`} data-testid="duplicate-ticket">
+        <p className="flex items-center gap-2 font-medium text-amber"><Clock className="size-5" /> You already have an open ticket for this</p>
+        <p className="mt-1.5 text-sm text-[#d8d6f5]">
+          Ticket <span className="font-mono font-semibold">{ticket.ticket_id}</span> was opened{" "}
+          {new Date(ticket.created_at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}.
+          The team will reply by email {ticket.expected_response}, so no second ticket was created (one per issue every 24 hours).
+        </p>
+      </div>
+    );
   return (
     <div className={`rounded-xl border border-mint/30 bg-mint/10 ${compact ? "p-3" : "p-5"}`}>
       <p className="flex items-center gap-2 font-medium text-mint">
@@ -28,6 +43,11 @@ export function TicketConfirmation({ ticket, sent, compact = false }: { ticket: 
           ? <>We emailed the team with your conversation and will reply {ticket.expected_response}.</>
           : <>It&apos;s saved in our support queue with your conversation; the team will reply by email {ticket.expected_response}.</>}
       </p>
+      {ticket.attachments?.length ? (
+        <p className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-[#d8d6f5]">
+          <Paperclip className="size-3.5" /> Attached: {ticket.attachments.join(", ")}
+        </p>
+      ) : null}
       {!emailed && (
         <p className="mt-1.5 flex items-center gap-1.5 text-xs text-amber"><Mail className="size-3.5" /> The email notification couldn&apos;t be sent right now (status: queued).</p>
       )}
@@ -38,26 +58,41 @@ export function TicketConfirmation({ ticket, sent, compact = false }: { ticket: 
 export function EscalationForm({ orderId, conversationId, compact = false, onSent }: {
   orderId?: string; conversationId?: string; compact?: boolean; onSent?: (t: EscalationTicket) => void;
 }) {
+  const { user } = useUser();
+  const chatFiles = useChat().files; // files already attached in this chat go with the email automatically
+  const uploader = useUploader(conversationId);
   const [form, setForm] = useState({
-    name: CUSTOMER.name, email: CUSTOMER.email, subject: orderId ? `Help with order #${orderId}` : "", message: "", order_id: orderId ?? "",
+    name: user.name, email: user.email, subject: orderId ? `Help with order #${orderId}` : "", message: "", order_id: orderId ?? "",
   });
   const [state, setState] = useState<"idle" | "sending" | "error">("idle");
+  const [errorText, setErrorText] = useState<string | null>(null);
   const [orders, setOrders] = useState<Order[]>([]);
-  useEffect(() => { api.listOrders(CUSTOMER.email).then(setOrders).catch(() => setOrders([])); }, []);
+  useEffect(() => { api.listOrders(user.email).then(setOrders).catch(() => setOrders([])); }, [user.email]);
   const [ticket, setTicket] = useState<EscalationTicket | null>(null);
+  const [duplicate, setDuplicate] = useState<EscalationTicket | null>(null);
+  const inChat = conversationId ? chatFiles : [];
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
     setForm((f) => ({ ...f, [k]: e.target.value }));
 
   if (ticket) return <TicketConfirmation ticket={ticket} sent={{ subject: form.subject, order_id: form.order_id || undefined }} compact={compact} />;
+  if (duplicate) return <TicketConfirmation ticket={duplicate} compact={compact} duplicate />;
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setState("sending");
+    setErrorText(null);
     try {
-      const t = await api.escalate({ ...form, order_id: form.order_id || undefined, conversation_id: conversationId });
+      const ids = [...inChat, ...uploader.files].map((f) => f.attachment_id);
+      const t = await api.escalate({ ...form, order_id: form.order_id || undefined, conversation_id: conversationId,
+        ...(ids.length ? { attachment_ids: ids } : {}) });
       setTicket(t);
       onSent?.(t);
-    } catch {
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 409 && e.body.ticket) {
+        setDuplicate(e.body.ticket as EscalationTicket); // one ticket per issue every 24 hours
+        return;
+      }
+      setErrorText(e instanceof ApiError && e.status !== 0 ? e.message : null);
       setState("error");
     }
   };
@@ -83,10 +118,21 @@ export function EscalationForm({ orderId, conversationId, compact = false, onSen
       <label className="block text-sm">Message
         <textarea required rows={compact ? 3 : 5} className={`${field} mt-1 resize-y`} placeholder="Tell us what happened. Your chat history is attached automatically." value={form.message} onChange={set("message")} />
       </label>
-      {state === "error" && <p className="text-sm text-red-300">Couldn&apos;t send. Please try again.</p>}
+      <div className="space-y-1.5">
+        <div className="flex flex-wrap items-center gap-1.5" aria-label="Files for the support team">
+          {inChat.map((f) => <FileChip key={f.attachment_id} file={f} />)}
+          {uploader.files.map((f) => <FileChip key={f.attachment_id} file={f} onRemove={() => uploader.remove(f.attachment_id)} />)}
+          <span className="inline-flex items-center text-xs text-muted">
+            <AttachButton onFiles={uploader.add} disabled={state === "sending"} label="Add proof (photo or PDF)" />
+            {inChat.length + uploader.files.length ? "Add more" : "Add a photo or PDF as proof (max 5 MB)"}
+          </span>
+        </div>
+        <UploadStatus uploading={uploader.uploading} error={uploader.error} />
+      </div>
+      {state === "error" && <p className="text-sm text-red-300">{errorText ?? "Couldn't send. Please try again."}</p>}
       <div className="flex items-center justify-between gap-3">
         <p className="flex items-center gap-1.5 text-xs text-muted"><Mail className="size-3.5" /> Sent via Gmail to support</p>
-        <button disabled={state === "sending"} className="btn-primary flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-medium disabled:opacity-60">
+        <button disabled={state === "sending" || uploader.uploading} className="btn-primary flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-medium disabled:opacity-60">
           {state === "sending" ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />} Send to support
         </button>
       </div>

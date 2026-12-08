@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { readSheet, resetData } from "../../helpers/data";
+import { cartRows, readSheet, resetData } from "../../helpers/data";
 import { tc } from "../../helpers/tc";
 
 test.beforeEach(() => resetData());
@@ -17,12 +17,12 @@ tc("API-CART-02", "Add a new product: a row is APPENDED to cart.xlsx and logged"
   type: "positive", req: ["REQ-API", "REQ-CART"],
   expected: "201; cart sheet grows by one row at the end with the product; cart_log gets an 'add' row",
 }, async ({ request }) => {
-  const before = await readSheet("cart.xlsx", "cart");
+  const before = await cartRows();
   const res = await request.post("/api/cart/items", { data: { product_id: "P-3001", quantity: 2 } });
   expect(res.status()).toBe(201);
   const cart = await res.json();
   expect(cart.subtotal).toBe(118.5);
-  const after = await readSheet("cart.xlsx", "cart");
+  const after = await cartRows();
   expect(after).toHaveLength(before.length + 1);
   expect(after.at(-1)).toMatchObject({ product_id: "P-3001", name: "Packing Cubes Set", quantity: 2 });
   expect((await readSheet("cart.xlsx", "cart_log")).at(-1)).toMatchObject({ action: "add", product_id: "P-3001", quantity: 2 });
@@ -34,7 +34,7 @@ tc("API-CART-03", "Add a product already in the cart raises its quantity instead
 }, async ({ request }) => {
   const cart = await (await request.post("/api/cart/items", { data: { product_id: "P-1021", quantity: 2 } })).json();
   expect(cart.items.find((i: { product_id: string }) => i.product_id === "P-1021").quantity).toBe(3);
-  expect(await readSheet("cart.xlsx", "cart")).toHaveLength(2);
+  expect(await cartRows()).toHaveLength(2);
   expect((await readSheet("cart.xlsx", "cart_log")).at(-1)).toMatchObject({ action: "add", product_id: "P-1021" });
 });
 
@@ -44,7 +44,7 @@ tc("API-CART-04", "Add an unknown product is rejected and nothing is written", {
 }, async ({ request }) => {
   const res = await request.post("/api/cart/items", { data: { product_id: "P-0000" } });
   expect(res.status()).toBe(404);
-  expect(await readSheet("cart.xlsx", "cart")).toHaveLength(2);
+  expect(await cartRows()).toHaveLength(2);
 });
 
 tc("API-CART-05", "Invalid quantities are validation errors", {
@@ -65,7 +65,7 @@ tc("API-CART-06", "Change an item's quantity (PUT)", {
 }, async ({ request }) => {
   const cart = await (await request.put("/api/cart/items/ci_2", { data: { quantity: 5 } })).json();
   expect(cart.subtotal).toBe(114.5);
-  expect((await readSheet("cart.xlsx", "cart")).find((r) => r.item_id === "ci_2")?.quantity).toBe(5);
+  expect((await cartRows()).find((r) => r.item_id === "ci_2")?.quantity).toBe(5);
 });
 
 tc("API-CART-07", "Setting quantity to 0 removes the item's row", {
@@ -74,7 +74,7 @@ tc("API-CART-07", "Setting quantity to 0 removes the item's row", {
 }, async ({ request }) => {
   const cart = await (await request.put("/api/cart/items/ci_1", { data: { quantity: 0 } })).json();
   expect(cart.items.map((i: { item_id: string }) => i.item_id)).toEqual(["ci_2"]);
-  expect((await readSheet("cart.xlsx", "cart")).some((r) => r.item_id === "ci_1")).toBe(false);
+  expect((await cartRows()).some((r) => r.item_id === "ci_1")).toBe(false);
   expect((await readSheet("cart.xlsx", "cart_log")).at(-1)).toMatchObject({ action: "remove", item_id: "ci_1" });
 });
 
@@ -84,7 +84,7 @@ tc("API-CART-08", "Remove an item (DELETE): its row is deleted from cart.xlsx", 
 }, async ({ request }) => {
   const res = await request.delete("/api/cart/items/ci_2");
   expect(res.status()).toBe(200);
-  expect((await readSheet("cart.xlsx", "cart")).map((r) => r.item_id)).toEqual(["ci_1"]);
+  expect((await cartRows()).map((r) => r.item_id)).toEqual(["ci_1"]);
   expect((await readSheet("cart.xlsx", "cart_log")).at(-1)).toMatchObject({ action: "remove", product_id: "P-2210" });
 });
 
@@ -102,17 +102,20 @@ tc("API-CART-10", "Empty the cart; emptying an empty cart is harmless", {
 }, async ({ request }) => {
   const cart = await (await request.delete("/api/cart")).json();
   expect(cart).toMatchObject({ items: [], subtotal: 0 });
-  expect(await readSheet("cart.xlsx", "cart")).toHaveLength(0);
+  expect(await cartRows()).toHaveLength(0);
   const logLength = (await readSheet("cart.xlsx", "cart_log")).length;
   expect((await request.delete("/api/cart")).status()).toBe(200);
   expect(await readSheet("cart.xlsx", "cart_log")).toHaveLength(logLength);
 });
 
 tc("API-CART-11", "Catalog lists the products that can be added", {
-  type: "positive", req: ["REQ-API", "REQ-CART"],
-  expected: "200; 15 products with id, name, price, category and description",
+  type: "positive", req: ["REQ-API", "REQ-CART", "REQ-CATALOG"],
+  expected: "200; 200 products with id, name, brand, price, category, description and stock",
 }, async ({ request }) => {
   const products = await (await request.get("/api/catalog")).json();
-  expect(products).toHaveLength(15);
-  for (const p of products) expect(p).toMatchObject({ product_id: expect.stringMatching(/^P-\d{4}$/), price: expect.any(Number), description: expect.any(String) });
+  expect(products).toHaveLength(200);
+  for (const p of products) expect(p).toMatchObject({
+    product_id: expect.stringMatching(/^P-\d{4}$/), price: expect.any(Number), description: expect.any(String),
+    brand: expect.any(String), stock: expect.any(Number), in_stock: expect.any(Boolean),
+  });
 });

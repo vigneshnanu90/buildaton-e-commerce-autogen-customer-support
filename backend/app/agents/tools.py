@@ -1,24 +1,29 @@
 """Tools the agents can call. Each one is a thin wrapper over a service in app/services.
 
-AutoGen builds the tool schema from the function name, type hints and docstring, so the
-docstrings are written for the model. Every tool returns a JSON string: the data on success,
-or {"error": "..."} that the agent can explain to the customer.
+app/agents/crew.py turns them into CrewAI tools, which build the tool schema from the function
+name, type hints and docstring, so the docstrings are written for the model. Every tool returns a
+JSON string: the data on success, or {"error": "..."} that the agent can explain to the customer.
 """
 
 import json
 from collections.abc import Callable
+from contextvars import ContextVar
 from typing import Literal, Any
 
 from pydantic import BaseModel, ValidationError
 
 from app.config import get_settings
-from app.errors import ConflictError, NotFoundError, StoreUnavailableError
+from app.errors import ConflictError, DetailedConflictError, NotFoundError, StoreUnavailableError
 from app.schemas.escalations import EscalationRequest
 from app.schemas.faqs import FaqCategory, FaqCreate
 from app.schemas.orders import Order, OrderCreate, OrderStatus, OrderUpdate, PaymentStatus
 from app.services import cart_service, catalog_service, escalation_service, faq_service, orders_service
 from app.services.orders_service import AFTER_SHIPPING_ADDRESS, AFTER_SHIPPING_CANCEL
-from app.utils import relative_day
+from app.users import current_user
+from app.utils import is_overdue, relative_day
+
+# The chat's conversation_id, so an escalation sent from a tool carries the files attached in that chat.
+CONVERSATION: ContextVar[str | None] = ContextVar("conversation_id", default=None)
 
 
 def _order_view(order: Order) -> dict:
@@ -27,6 +32,8 @@ def _order_view(order: Order) -> dict:
     data = order.model_dump()
     delivered = next((e.at for e in order.timeline if e.status == "delivered" and not e.estimated), None)
     data["eta_text"] = relative_day(order.eta)
+    if is_overdue(order.status, order.eta):  # say so plainly instead of "expected yesterday"
+        data["eta_text"] += ": past its expected day, so it's running late; no new date yet"
     data["delivered_text"] = relative_day(delivered)
     if order.status in ("placed", "processing"):
         data["customer_can"] = ["change the shipping address", "change the quantity", "cancel the order"]
@@ -48,6 +55,41 @@ def _order_view(order: Order) -> dict:
     return data
 
 
+# Order fields the model never needs: the card under the reply shows them (they stay in the run log,
+# which builds the cards), and the customer is always the signed-in one.
+_CARD_ONLY = ("product_image", "customer_email")
+# In a list of orders the model picks one and names it; get_order gives the full detail when needed.
+_LIST_ONLY_KEEP = ("order_id", "product_name", "quantity", "total", "status", "eta_text", "delivered_text",
+                   "payment_status", "carrier", "tracking_number", "customer_can")
+
+
+def _compact_order(data: dict, in_list: bool) -> dict:
+    if in_list:
+        return {k: data[k] for k in _LIST_ONLY_KEEP if data.get(k) is not None}
+    out = {k: v for k, v in data.items() if k not in _CARD_ONLY and k != "timeline" and v is not None}
+    # the timeline as one line per step reached: "Shipped: 2026-12-04"
+    out["history"] = [f"{e['label']}: {(e['at'] or '')[:10]}" for e in data.get("timeline", [])
+                      if e.get("at") and not e.get("estimated")]
+    return out
+
+
+def for_model(content: str) -> str:
+    """What the agent reads from a tool result. Orders are cut down to what it needs to answer: tool
+    results are resent on every later LLM call of the turn, so a full order (timeline, image, email)
+    costs tokens again and again. The full result still goes to the run log for the UI cards."""
+    try:
+        data = json.loads(content)
+    except (json.JSONDecodeError, TypeError):
+        return content
+    if isinstance(data, dict) and "order_id" in data and "timeline" in data:
+        data = _compact_order(data, in_list=False)
+    elif isinstance(data, list) and data and all(isinstance(o, dict) and "timeline" in o for o in data):
+        data = [_compact_order(o, in_list=len(data) > 1) for o in data]
+    else:
+        return content
+    return json.dumps(data, ensure_ascii=False)
+
+
 def _dump(value: Any) -> Any:
     if isinstance(value, Order):
         return _order_view(value)
@@ -61,6 +103,8 @@ def _dump(value: Any) -> Any:
 def _run(action: Callable[[], Any]) -> str:
     try:
         return json.dumps(_dump(action()), ensure_ascii=False)
+    except DetailedConflictError as e:  # out of stock (+ substitutes), duplicate ticket (+ the open ticket)
+        return json.dumps({"error": str(e), **e.extra}, ensure_ascii=False)
     except (NotFoundError, ConflictError, StoreUnavailableError, ValidationError) as e:
         return json.dumps({"error": str(e)})
 
@@ -72,13 +116,14 @@ def _product_id(product: str) -> str:
         return text.upper()
     match = catalog_service.find_product_in_text(text)
     if not match:
-        names = ", ".join(p.name for p in catalog_service.list_products())
-        raise NotFoundError(f"No product matches '{product}'. Available: {names}")
+        close = catalog_service.search_products(text, limit=5)
+        hint = f" Closest: {', '.join(f'{p.name} ({p.product_id})' for p in close)}." if close else ""
+        raise NotFoundError(f"No product matches '{product}'.{hint} Use list_products to search the catalog.")
     return match.product_id
 
 
 def _customer_email() -> str:
-    return get_settings().default_customer_email
+    return current_user().email
 
 
 # ---- Order Agent: orders (.xlsx) ------------------------------------------------------------
@@ -105,7 +150,8 @@ def find_orders(query: str = "", status: list[OrderStatus] | None = None,
 
 
 def place_order(product: str, quantity: int = 1, shipping_address: str | None = None) -> str:
-    """Place a new order for a product (product ID like P-3001, or its name). Only when the customer clearly asks to buy."""
+    """Place a new order for a product (product ID like P-3001, or its name). Only when the customer clearly
+    asks to buy. Out-of-stock products return an error with substitutes from other brands."""
     return _run(lambda: orders_service.create_order(OrderCreate(
         product_id=_product_id(product), quantity=quantity,
         customer_email=_customer_email(), shipping_address=shipping_address)))
@@ -139,13 +185,27 @@ def view_cart() -> str:
     return _run(cart_service.get_cart)
 
 
-def list_products() -> str:
-    """List the products in the catalog with their IDs and prices."""
-    return _run(catalog_service.list_products)
+def list_products(query: str = "", category: str | None = None, in_stock_only: bool = False) -> str:
+    """Search the 200-product catalog by words (product type, brand or name, e.g. "headphones", "Sonora",
+    "yoga mat") and/or category (Bags, Electronics, Footwear, Clothing, Accessories, Fitness, Home, Outdoors).
+    Returns up to 12 products, best match first, with ID, brand, price, stock and in_stock."""
+    return _run(lambda: catalog_service.search_products(query, category, True if in_stock_only else None, limit=12))
+
+
+def find_substitutes(product: str) -> str:
+    """Similar products from other brands that are in stock (same product type, closest price first).
+    Use it when a product is out of stock or the customer asks for an alternative. product: ID or name."""
+    def action():
+        p = catalog_service.get_product(_product_id(product))
+        subs = catalog_service.find_substitutes(p.product_id)
+        return {"product": p.model_dump(), "in_stock": p.in_stock, "substitutes": [s.model_dump() for s in subs]}
+    return _run(action)
 
 
 def add_to_cart(product: str, quantity: int = 1) -> str:
-    """Add a product to the cart (product ID like P-3001, or its name such as 'power bank'). Returns the updated cart."""
+    """Add a product to the cart (product ID like P-3001, or its name such as 'power bank'). Returns the
+    updated cart. An out-of-stock product returns an error with in-stock substitutes from other brands:
+    offer those, and add one only if the customer picks it."""
     return _run(lambda: cart_service.add_item(_product_id(product), quantity))
 
 
@@ -185,17 +245,16 @@ NEXT_STEP = {
 
 
 def search_faqs(query: str) -> str:
-    """Semantic search in the store's FAQ knowledge base (vector store). Pass the customer's question
+    """Search the store's FAQ knowledge base (vector + keyword search). Pass the customer's question
     in their own words. Returns the closest FAQs with similarity scores and a verdict:
     match = "strong" (answer from it), "weak" (related, maybe not the same question) or "none"."""
     def action():
-        matches, embedder = faq_service.semantic_search(query, k=3)
-        best = matches[0].score if matches else 0.0
-        verdict = "strong" if best >= embedder.strong_match else "weak" if best >= embedder.weak_match else "none"
+        matches, embedder = faq_service.semantic_search(query, k=get_settings().rag_top_k)
+        label, related = faq_service.verdict(query, matches, embedder)
         return {
-            "match": verdict, "best_score": best, "embedder": embedder.name,
-            "matches": [m.model_dump() for m in matches if (m.score or 0) >= embedder.weak_match],
-            "next_step": NEXT_STEP[verdict],
+            "match": label, "best_score": matches[0].score if matches else 0.0, "embedder": embedder.name,
+            "matches": [m.model_dump() for m in related],
+            "next_step": NEXT_STEP[label],
         }
     return _run(action)
 
@@ -211,6 +270,9 @@ def record_answer(question: str, answer: str, based_on: AnswerBasis, category: F
     contains no NovaShop-specific facts (no prices, fees, time limits, locations or policies not in the
     FAQs); "unknown" = it needs a NovaShop fact you don't have; "off_topic" = not about shopping or the store
     at all (trivia, homework, general facts), which never belongs in the store's FAQ.
+    Whether NovaShop offers, has, sells or does something (a discount, a phone line, a store, in-store
+    pickup, a product type, price matching) is a NovaShop fact: if no FAQ says so, it is "unknown", never
+    "general_knowledge". An answer that says the FAQs don't mention something is "unknown" too.
     question: the customer's question in general form (no names, order IDs or personal data)."""
     if based_on == "faq":
         return json.dumps({"based_on": based_on, "saved": False, "next_step": "Reply with the FAQ answer."})
@@ -233,7 +295,18 @@ def record_answer(question: str, answer: str, based_on: AnswerBasis, category: F
 
 def show_escalation_form(order_id: str | None = None, reason: str | None = None) -> str:
     """Show the customer a pre-filled form to contact a human agent (sent to support by Gmail).
-    Use this when the customer wants a person, is unhappy, or the FAQs can't solve the problem."""
+    Use this when the customer wants a person, is unhappy, or the FAQs can't solve the problem.
+    If a ticket for the same order was opened in the last 24 hours, no form is shown: the result has
+    existing_ticket, and you tell the customer that ticket is already with the team."""
+    existing = escalation_service.find_duplicate(_customer_email(), order_id, reason) if order_id else None
+    if existing:
+        return json.dumps({
+            "escalation_form": False, "existing_ticket": existing.model_dump(), "order_id": order_id,
+            "status": (f"Not shown: ticket {existing.ticket_id} for order {order_id.upper()} was opened less than "
+                       f"{get_settings().escalation_dedupe_hours} hours ago and the team replies by email "
+                       f"{existing.expected_response}. Tell the customer that, with the ticket number; a second "
+                       "ticket for the same issue isn't allowed. The ticket card is shown under your reply."),
+        })
     return json.dumps({
         "escalation_form": True, "order_id": order_id, "reason": reason,
         "status": "Form shown to the customer under your reply. Nothing has been sent yet: the customer reviews "
@@ -243,22 +316,25 @@ def show_escalation_form(order_id: str | None = None, reason: str | None = None)
 
 def escalate_to_human(subject: str, message: str, order_id: str | None = None) -> str:
     """Send the case to the human support team by email right away, on behalf of the signed-in customer.
-    Use only when the customer explicitly asks you to send it now; otherwise use show_escalation_form."""
-    s = get_settings()
+    Use only when the customer explicitly asks you to send it now; otherwise use show_escalation_form.
+    Files the customer attached in this chat are emailed with it. A second ticket for the same issue within
+    24 hours is refused: the error names the open ticket."""
+    user = current_user()
     return _run(lambda: escalation_service.create_escalation(EscalationRequest(
-        name=s.default_customer_name, email=s.default_customer_email,
-        subject=subject, message=message, order_id=order_id)))
+        name=user.name, email=user.email, subject=subject, message=message, order_id=order_id,
+        conversation_id=CONVERSATION.get())))
 
 
 ORDER_TOOLS = [get_order, list_my_orders, find_orders, place_order, update_shipping_address, cancel_order, delete_order,
-               view_cart, list_products, add_to_cart, set_cart_quantity, remove_from_cart]
+               view_cart, list_products, find_substitutes, add_to_cart, set_cart_quantity, remove_from_cart]
 SUPPORT_TOOLS = [search_faqs, record_answer, show_escalation_form, escalate_to_human]
 
 # Which data source each tool uses (shown in the UI's "Behind the reply" trace).
 TOOL_SOURCE = {
     **{f.__name__: "orders_xlsx" for f in (get_order, list_my_orders, find_orders, place_order,
                                                    update_shipping_address, cancel_order, delete_order)},
-    **{f.__name__: "cart" for f in (view_cart, list_products, add_to_cart, set_cart_quantity, remove_from_cart)},
+    **{f.__name__: "cart" for f in (view_cart, list_products, find_substitutes, add_to_cart, set_cart_quantity,
+                                    remove_from_cart)},
     "search_faqs": "faq_docs",
     "record_answer": "faq_docs",
     "show_escalation_form": "gmail_escalation",

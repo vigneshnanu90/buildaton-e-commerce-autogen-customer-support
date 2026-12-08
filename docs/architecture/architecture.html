@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>NovaShop E-Commerce Support Agent: Architecture</title>
+<style>
+  :root {
+    --navy: #13294b; --ink: #1d2433; --muted: #4a5468; --line: #50607a;
+    --green: #e6f4ea; --green-b: #3c9a5f; --blue: #e3eefb; --blue-b: #3b78c3;
+    --purple: #eee8f8; --purple-b: #7a54c2; --orange: #fdf0dc; --orange-b: #d98a1c;
+    --teal: #e1f3f3; --teal-b: #2e8f8f; --grey: #eceef2; --grey-b: #7b8494;
+    --rose: #fbe8ec; --rose-b: #c4476a;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #fff; font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif; color: var(--ink); }
+  #canvas { width: 1920px; height: 1080px; padding: 18px 22px; position: relative; display: flex; flex-direction: column; gap: 12px; }
+  header { background: var(--navy); color: #fff; border-radius: 10px; padding: 12px 24px 14px; text-align: center; }
+  header h1 { margin: 0; font-size: 40px; letter-spacing: .2px; }
+  header p { margin: 4px 0 0; font-size: 21px; color: #c9d7ee; }
+
+  .band { display: grid; grid-template-columns: 210px 1fr; border: 2px solid #d5dbe5; border-radius: 10px; overflow: visible; }
+  .band > .label { background: #f2f5fa; border-right: 2px solid #d5dbe5; padding: 14px 14px; display: flex; flex-direction: column; justify-content: center; gap: 6px; border-radius: 8px 0 0 8px; }
+  .label .t { font-size: 20px; font-weight: 700; line-height: 1.15; }
+  .label .s { font-size: 14.5px; color: var(--muted); line-height: 1.25; }
+  .label .ico { font-size: 30px; }
+  .lane { position: relative; padding: 12px 16px; display: flex; gap: 22px; align-items: stretch; }
+
+  .box { border: 2px solid; border-radius: 9px; padding: 9px 12px 10px; position: relative; background: #fff; }
+  .box h3 { margin: 0 0 4px; font-size: 18px; display: flex; align-items: center; gap: 8px; }
+  .box p, .box li { font-size: 14.2px; line-height: 1.3; color: #2e3647; margin: 0; }
+  .box ul { margin: 2px 0 0; padding-left: 17px; }
+  .box code { font-family: Consolas, "Courier New", monospace; font-size: 13px; background: rgba(255,255,255,.7); padding: 0 3px; border-radius: 3px; }
+  .num { flex: none; width: 27px; height: 27px; border-radius: 50%; color: #fff; font-size: 15px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
+  .green { background: var(--green); border-color: var(--green-b); } .green .num { background: var(--green-b); }
+  .blue { background: var(--blue); border-color: var(--blue-b); } .blue .num { background: var(--blue-b); }
+  .purple { background: var(--purple); border-color: var(--purple-b); } .purple .num { background: var(--purple-b); }
+  .orange { background: var(--orange); border-color: var(--orange-b); } .orange .num { background: var(--orange-b); }
+  .teal { background: var(--teal); border-color: var(--teal-b); } .teal .num { background: var(--teal-b); }
+  .grey { background: var(--grey); border-color: var(--grey-b); } .grey .num { background: var(--grey-b); }
+  .rose { background: var(--rose); border-color: var(--rose-b); } .rose .num { background: var(--rose-b); }
+
+  /* row 1 */
+  #b1 { width: 370px; } #b2 { width: 400px; } #b3 { width: 410px; } #b9 { flex: 1; }
+  /* row 2 */
+  .lane2 { display: grid; grid-template-columns: 250px 150px 150px 1fr; grid-template-rows: auto auto; column-gap: 24px; row-gap: 12px; }
+  #flow { grid-column: 4; grid-row: 1 / span 2; border: 2px dashed var(--purple-b); border-radius: 10px; padding: 26px 12px 10px; position: relative; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto auto; column-gap: 18px; row-gap: 22px; background: #faf8fe; }
+  #flow > .tag { position: absolute; top: -13px; left: 14px; background: var(--purple-b); color: #fff; font-size: 14px; font-weight: 700; padding: 3px 10px; border-radius: 12px; }
+  #b5 { grid-column: 1 / span 2; justify-self: center; width: 100%; }
+  #safe { display: flex; align-items: center; justify-content: center; grid-column: 2; grid-row: 1; }
+  #dec { display: flex; align-items: center; justify-content: center; grid-column: 3; grid-row: 1; }
+  .diamond { width: 150px; height: 150px; display: flex; align-items: center; justify-content: center; position: relative; }
+  .diamond::before { content: ""; position: absolute; inset: 19px; transform: rotate(45deg); background: var(--purple); border: 2px solid var(--purple-b); border-radius: 8px; }
+  .diamond.red::before { background: var(--rose); border-color: var(--rose-b); }
+  .diamond span { position: relative; text-align: center; font-size: 13.5px; font-weight: 700; line-height: 1.15; }
+  .diamond .num { position: absolute; top: 0; left: 50%; transform: translateX(-50%); background: var(--purple-b); }
+  .diamond.red .num { background: var(--rose-b); }
+  #b4 { grid-column: 1; grid-row: 1; } #reject { grid-column: 1 / span 2; grid-row: 2; } #rules { grid-column: 3; grid-row: 2; padding: 7px 9px; }
+  #rules h3 { font-size: 15.5px; } #rules p, #rules li { font-size: 13px; }
+
+  /* row 3 */
+  .lane3 > .box { flex: 1; }
+
+  /* bottom cards */
+  .cards { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
+  .card { border-radius: 9px; padding: 10px 14px 11px; border: 2px solid; }
+  .card h4 { margin: 0 0 4px; font-size: 18px; }
+  .card li { font-size: 14px; line-height: 1.32; }
+  .card ul { margin: 0; padding-left: 18px; }
+
+  svg#wires { position: absolute; inset: 0; pointer-events: none; overflow: visible; }
+  .wire { fill: none; stroke: var(--line); stroke-width: 2.6; }
+  .wire.dash { stroke-dasharray: 7 6; }
+  .wlabel { font-size: 15px; font-weight: 700; fill: var(--ink); paint-order: stroke; stroke: #fff; stroke-width: 5px; }
+</style>
+</head>
+<body>
+<div id="canvas">
+  <header>
+    <h1>NovaShop E-Commerce Support Agent: Multi-Agent Architecture</h1>
+    <p>3D Next.js UI with a Live Route • FastAPI • Safety gate • Instant order status • CrewAI Flow with 3 agents • Hybrid RAG (ChromaDB + BM25) • Gmail escalation • per-reply token metering</p>
+  </header>
+
+  <!-- 1. Users & frontend -->
+  <section class="band">
+    <div class="label"><div class="ico">🧑‍💻</div><div class="t">Users &amp; Frontend</div><div class="s">Next.js 16 · React 19<br>three.js · Tailwind 4<br>10 test profiles</div></div>
+    <div class="lane">
+      <div class="box green" id="b1"><h3><span class="num">1</span>Chat with Nova</h3>
+        <p><b>“Ask Nova”</b> icon (bottom corner) opens the chat docked on the right, with a close button and a <b>mini Live Route</b> on top. Hero quick actions open it too. Attach proof: <b>PNG / JPG / PDF ≤ 5 MB</b>.</p></div>
+      <div class="box blue" id="b2"><h3><span class="num">2</span>Self-service pages</h3>
+        <p>3D home (three.js hero) · <b>Live Route</b> map · scroll-driven <b>parcel tracker</b> · cart &amp; FAQ search · Orders, Cart, Help center, Contact support pages · <b>10 test customers</b>.</p></div>
+      <div class="box blue" id="b3"><h3><span class="num">3</span>REST calls to the API</h3>
+        <p><code>X-User-Id</code> on every call · <code>POST /api/chat</code> {conversation_id, message, attachment_ids} · <code>POST /api/attachments</code> · orders, cart, catalog, FAQs, escalations.</p></div>
+      <div class="box teal" id="b9"><h3><span class="num">10</span>Reply, cards &amp; Live Route</h3>
+        <p>Reply + order / cart / FAQ / substitute / escalation cards and status-aware chips. The <b>Live Route</b> lights You → Safety → Managing → specialist → data <b>once</b> per question, with that reply’s <b>tokens · calls</b>; the tracker shows the order.</p></div>
+    </div>
+  </section>
+
+  <!-- 2. Backend -->
+  <section class="band" style="flex: 1;">
+    <div class="label"><div class="ico">⚙️</div><div class="t">Backend &amp; Agents</div><div class="s">FastAPI + CrewAI 1.15<br>OpenAI gpt-4.1-mini<br>Process logic &amp; guardrails</div></div>
+    <div class="lane lane2">
+      <div class="box purple" id="b4"><h3><span class="num">4</span>FastAPI validation</h3>
+        <p><code>X-User-Id</code> → current user (ContextVar): orders, cart, tickets, files &amp; chat memory scoped per profile. <b>422</b> · <b>404</b> · <b>409</b> · <b>413/415</b> upload · <b>503</b>.</p></div>
+      <div id="safe"><div class="diamond red"><span class="num">5</span><span>Is the<br>request valid<br>&amp; safe?</span></div></div>
+      <div id="dec"><div class="diamond"><span class="num">6</span><span>Needs the<br>agents?</span></div></div>
+      <div class="box rose" id="reject"><h3>Refuse &amp; log</h3>
+        <ul><li>Prompt injection · abuse / threats · card no., CVV, SSN, password · empty</li><li>Polite refusal; no agent sees it; not kept in memory</li><li><code>safety_log.xlsx</code>, personal data masked</li></ul></div>
+      <div class="box grey" id="rules"><h3>Answered without the LLM</h3>
+        <ul><li><b>Instant status</b>: plain “where is order NV…?” from orders.xlsx, <b>0 tokens</b></li><li>Keyword router when there’s no key or the LLM is down</li></ul></div>
+
+      <div id="flow"><span class="tag">CrewAI SupportFlow · start → router → agent turn (one-task Crew) → router … ≤ 6 turns</span>
+        <div class="box purple" id="b5"><h3><span class="num">7</span>Managing Agent (router)</h3>
+          <p>Speaks first. Answers greetings &amp; off-topic itself; otherwise hands off with <code>transfer_to_order_agent</code> / <code>transfer_to_support_agent</code> (<code>result_as_answer</code>). Follow-ups go back to the previous specialist. Fixed instructions first, then profile, date &amp; currency (prompt-cache friendly); last 6 exchanges of history.</p></div>
+        <div class="box green" id="b7a"><h3><span class="num">8A</span>Order Agent</h3>
+          <p><code>get_order</code> · <code>find_orders</code> · <code>list_my_orders</code> · <code>place_order</code> · <code>update_shipping_address</code> · <code>cancel_order</code> · <code>delete_order</code> · <code>view_cart</code> · <code>list_products</code> · <code>find_substitutes</code> · <code>add_to_cart</code> · <code>set_cart_quantity</code> · <code>remove_from_cart</code></p>
+          <ul style="margin-top:4px"><li>Model reads a <b>trimmed order</b> (no image, email, full timeline); the UI cards get the full record</li><li>Never says “delivered” unless it is; past-due orders are “running late”</li><li>Out of stock → in-stock substitutes from other brands</li></ul></div>
+        <div class="box orange" id="b7b"><h3><span class="num">8B</span>Support Agent</h3>
+          <p><code>search_faqs</code> (hybrid RAG) → <code>record_answer</code> (faq · general_knowledge · unknown · off_topic) → reply, or <code>show_escalation_form</code> / <code>escalate_to_human</code>. Learns new general answers.</p>
+          <ul style="margin-top:4px"><li>Open ticket for the same issue &lt; 24 h → shows it, no second ticket</li><li>Files attached in the chat go with the escalation email</li></ul></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. Data -->
+  <section class="band">
+    <div class="label"><div class="ico">🗄️</div><div class="t">Data Stores &amp; Channels</div><div class="s">Integration layer<br>(per-file locks, atomic saves)</div></div>
+    <div class="lane lane3">
+      <div class="box blue" id="d1"><h3><span class="num">9</span>orders.xlsx</h3>
+        <ul><li>orders of 10 customers · timelines</li><li>catalog: <b>200 products</b>, brand, stock</li><li>sample dates <b>follow today</b> (moved daily)</li></ul></div>
+      <div class="box green" id="d2"><h3>cart.xlsx</h3>
+        <ul><li>one cart per customer (<code>user_id</code>)</li><li>add = row <b>appended</b>, remove = deleted</li><li>cart_log: full history</li></ul></div>
+      <div class="box teal" id="d3"><h3>FAQ docs → ChromaDB + BM25</h3>
+        <ul><li>50 FAQs (7 .md files) + learned_faq.md</li><li>text-embedding-3-small vectors</li><li>shared index, re-synced on change</li></ul></div>
+      <div class="box rose" id="d4"><h3>escalations.xlsx + Gmail SMTP</h3>
+        <ul><li>tickets · uploaded files (<code>uploads/</code>)</li><li>email with the photos / PDFs attached</li><li>1 ticket per issue per 24 h · no creds → “queued”</li></ul></div>
+    </div>
+  </section>
+
+  <!-- bottom cards -->
+  <section class="cards">
+    <div class="card teal"><h4>🛡️ Key Guardrails</h4><ul>
+      <li>Safety gate before any agent: injection, abuse, personal data refused &amp; logged</li>
+      <li>Per-user isolation: another customer’s data is a 404</li>
+      <li>Changes only through tools · unknown facts → escalation</li></ul></div>
+    <div class="card purple"><h4>🔀 Agent Orchestration</h4><ul>
+      <li><code>await flow.kickoff_async()</code> per message</li>
+      <li>Handoffs = transfer tools + Flow router</li>
+      <li>No delegation, no tool-result cache, turn &amp; iteration caps</li></ul></div>
+    <div class="card rose"><h4>💸 Token use (per reply)</h4><ul>
+      <li>Metered per agent turn (delta of the shared LLM’s counters)</li>
+      <li>Status by ID: <b>0</b> · order lookup ≈ <b>5.3k</b> · my orders ≈ <b>6.5k</b> (was ~10k) · FAQ ≈ 6.6k</li></ul></div>
+    <div class="card orange"><h4>🔎 Hybrid RAG (measured)</h4><ul>
+      <li>cosine + 0.07 × BM25: hit@1 <b>93.6%</b> (dense 91.5%)</li>
+      <li>hit@3 100% · MRR 0.965 · RAGAS faithfulness 0.866</li>
+      <li>Exact keyword matches kept as related FAQs</li></ul></div>
+    <div class="card green"><h4>✅ Quality &amp; Config</h4><ul>
+      <li>149/149 pytest · 139/139 Playwright e2e (UI + API + live agents)</li>
+      <li>Models, limits &amp; RAG settings from <code>.env</code></li>
+      <li>CrewAI telemetry off · Gmail off in tests</li></ul></div>
+  </section>
+
+  <svg id="wires"><defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#50607a"/></marker></defs></svg>
+</div>
+
+<script>
+  const canvas = document.getElementById("canvas");
+  const svg = document.getElementById("wires");
+  const box = (id) => {
+    const r = document.getElementById(id).getBoundingClientRect(), c = canvas.getBoundingClientRect();
+    return { l: r.left - c.left, r: r.right - c.left, t: r.top - c.top, b: r.bottom - c.top,
+             cx: (r.left + r.right) / 2 - c.left, cy: (r.top + r.bottom) / 2 - c.top };
+  };
+  const pt = (b, side, f = 0.5) => ({
+    l: [b.l, b.t + (b.b - b.t) * f], r: [b.r, b.t + (b.b - b.t) * f],
+    t: [b.l + (b.r - b.l) * f, b.t], b: [b.l + (b.r - b.l) * f, b.b] }[side]);
+  function wire(points, { label, at = 0, dx = 6, dy = -8, dash = false } = {}) {
+    const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    p.setAttribute("d", "M" + points.map((q) => q.join(",")).join(" L"));
+    p.setAttribute("class", "wire" + (dash ? " dash" : ""));
+    p.setAttribute("marker-end", "url(#arrow)");
+    svg.appendChild(p);
+    if (label) {
+      const t = document.createElementNS("http://www.w3.org/2000/svg", "text");
+      t.setAttribute("x", points[at][0] + dx); t.setAttribute("y", points[at][1] + dy);
+      t.setAttribute("class", "wlabel"); t.textContent = label; svg.appendChild(t);
+    }
+  }
+  const B = Object.fromEntries(["b1","b2","b3","b9","b4","safe","dec","reject","rules","b5","b7a","b7b","d1","d2","d3","d4","flow"].map((id) => [id, box(id)]));
+  const gap = 3;
+  // row 1: 1 -> 2 -> 3
+  wire([pt(B.b1, "r"), [B.b2.l - gap, B.b1.cy]]);
+  wire([pt(B.b2, "r"), [B.b3.l - gap, B.b2.cy]]);
+  // 3 -> 4 (down)
+  { const [x, y] = pt(B.b3, "b", 0.25); wire([[x, y], [x, B.b4.t - 26], [B.b4.cx, B.b4.t - 26], [B.b4.cx, B.b4.t - gap]]); }
+  // 4 -> safety gate
+  { const d = B.safe; wire([[B.b4.r, d.cy], [d.l + 18, d.cy]]); }
+  // safety gate -> refuse & log (No)
+  { const d = B.safe; wire([[d.cx, d.b - 19], [d.cx, B.reject.t - gap]], { label: "No", at: 0, dx: 8, dy: 20 }); }
+  // safety gate -> engine decision (Yes)
+  { const a = B.safe, d = B.dec; wire([[a.r - 19, a.cy], [d.l + 18, d.cy]], { label: "Yes", at: 0, dx: 2, dy: -8 }); }
+  // engine decision -> rules (No)
+  { const d = B.dec; wire([[d.cx, d.b - 19], [d.cx, B.rules.t - gap]], { label: "No", at: 0, dx: 8, dy: 20 }); }
+  // engine decision -> Managing agent (Yes)
+  { const d = B.dec, m = B.b5, x = (d.r + B.flow.l) / 2 - 4;
+    wire([[d.r - 19, d.cy], [x, d.cy], [x, m.cy], [m.l - gap, m.cy]], { label: "Yes", at: 0, dx: 2, dy: -8 }); }
+  // managing -> order / support
+  { const m = B.b5; wire([pt(m, "b", 0.25), [pt(m, "b", 0.25)[0], B.b7a.t - gap]], { label: "handoff", at: 0, dx: 8, dy: 15 }); }
+  { const m = B.b5; wire([pt(m, "b", 0.75), [pt(m, "b", 0.75)[0], B.b7b.t - gap]], { label: "handoff", at: 0, dx: 8, dy: 15 }); }
+  // order <-> support (specialist handoff)
+  { const y = B.b7a.cy; wire([[B.b7a.r, y], [B.b7b.l - gap, y]], { dash: true }); }
+  // agents -> data stores: two bus levels so the four wires never merge
+  const y1 = B.flow.b + 12, y2 = B.flow.b + 26;
+  const drop = (from, f, to, y) => { const [x, yy] = pt(from, "b", f); wire([[x, yy], [x, y], [to.cx, y], [to.cx, to.t - gap]]); };
+  drop(B.b7a, 0.3, B.d1, y1);   // Order Agent -> orders.xlsx
+  drop(B.b7a, 0.7, B.d2, y2);   // Order Agent -> cart.xlsx
+  drop(B.b7b, 0.3, B.d3, y1);   // Support Agent -> FAQ store
+  drop(B.b7b, 0.7, B.d4, y2);   // Support Agent -> escalations + Gmail
+  // flow result -> 9 (reply back to UI), dashed
+  { const f = B.flow, n = B.b9; wire([[f.r - 40, f.t], [f.r - 40, n.b + gap]], { dash: true, label: "ChatResponse", at: 0, dx: -125, dy: -10 }); }
+  document.body.dataset.ready = "1";
+</script>
+</body>
+</html>

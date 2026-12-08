@@ -3,16 +3,51 @@
 A multi-agent customer support assistant for an online store.
 
 ```
-UI (Next.js) ──► FastAPI ──► Managing Agent ──┬─► Order Agent   → cart queries (append) · order queries (.xlsx)
-                                              └─► Support Agent → FAQ knowledge base (RAG, ChromaDB) · Gmail escalation
+UI (Next.js) ──► FastAPI ──► safety gate ──┬─► instant order status (orders.xlsx, no LLM)
+                                           └─► Managing Agent ──┬─► Order Agent   → cart queries (append) · order queries (.xlsx)
+                                                                └─► Support Agent → FAQ knowledge base (RAG, ChromaDB) · Gmail escalation
 ```
+
+![Architecture](docs/architecture/architecture.png)
+
+The diagram is drawn from [docs/architecture/architecture.html](docs/architecture/architecture.html) (1920×1080; screenshot it at 2× to refresh the PNG).
+
+## The UI
+
+- **Home page:** a three.js hero with quick actions, the **Live Route** map, a scroll-driven **parcel tracker** for your order, your cart, and FAQ search.
+- **Chat:** the "Ask Nova" icon in the bottom corner opens the chat, docked on the right on desktop (full screen on mobile), with a close button. A mini Live Route sits at the top of the chat.
+- **Live Route:** follows your real chat. Each question lights You → Safety gate → Managing → specialist → data store once, continuing from Managing when the reply arrives instead of starting over. The specialist shows that reply's token use (`tokens · calls`). Sending a question scrolls the Live Route into view only if it isn't already on screen.
+- **Tracker:** a reply about one order shows that order on the road, without scrolling the page. "View on tracker" on an order card takes you there.
+
+## Token use
+
+Every reply reports its own OpenAI usage (`usage` in the chat response, shown on the Live Route). It is measured per agent turn as the change in the shared LLM's counters, because CrewAI's own figure is the running total since the server started.
+
+| Question | Tokens | OpenAI calls |
+|---|---|---|
+| "Where is order NV558721?" | 0 (answered from orders.xlsx) | 0 |
+| An order question the agent handles (e.g. "Return NV561230") | about 5,300 | 3 |
+| "Is my order on the way?" (lists your orders) | about 6,500 (was about 10,000) | 3 |
+| A policy question (Support Agent) | about 6,600 | 4 |
+
+What keeps it down:
+
+- **Instant order status:** a plain status question with one order ID ("where is order NV558721?", "track NV558721") is answered straight from orders.xlsx. Anything more (return, cancel, change, tracking number, a complaint) goes to the agents. `QUICK_ORDER_STATUS=false` turns it off.
+- **Trimmed tool results:** the model reads an order without the image, email or full timeline (a list of orders gets only the key fields). The UI cards still get the full record.
+- **Stable prompt prefix:** the fixed instructions come first and the per-customer, per-day context last, so OpenAI's prompt cache can reuse the long part.
+- **Shorter history:** the last 6 exchanges (`CHAT_HISTORY_TURNS`).
+
+## Sample data dates
+
+The sample orders are written as of Dec 6, 2026. On startup, and hourly while the server runs, their dates move forward to today (timelines included), so open orders never show as overdue. Orders placed through the app keep their real dates. The last day the data was moved to is in `backend/data/sample_day.txt`. `SAMPLE_DATES_FOLLOW_TODAY=false` turns it off; the tests run with it off. A real open order past its expected day is reported as running late.
 
 ## Repository layout
 
 ```
 frontend/   Next.js 16 UI (chat, orders, cart, FAQs, escalation). See frontend/README.md
-backend/    FastAPI + AutoGen agents on xlsx + a FAQ vector store (RAG). See backend/README.md
+backend/    FastAPI + CrewAI agents on xlsx + a FAQ vector store (RAG). See backend/README.md
 e2e/        Playwright end-to-end tests (UI + API + live agents). Results: TEST_REPORT.md
+backup/     the earlier AutoGen version of the agents (see backup/autogen/README.md)
 ```
 
 ## Run
@@ -37,7 +72,7 @@ uvicorn app.main:app --reload --port 8000
 |---|---|---|
 | 1 | UI (Next.js) | done (mock or live API via `NEXT_PUBLIC_USE_MOCK`) |
 | 2 | FastAPI (POST / PUT / GET / DELETE) | done |
-| 3 | AutoGen agents (Managing, Order, Support) | done (set `OPENAI_API_KEY` in `backend/.env`) |
+| 3 | CrewAI agents (Managing, Order, Support) | done (set `OPENAI_API_KEY` in `backend/.env`). First built with AutoGen; moved to CrewAI, the AutoGen version is in `backup/autogen` |
 | 4 | End-to-end tests (Playwright UI + API automation) | done, see [TEST_REPORT.md](TEST_REPORT.md) |
 
 To point the UI at the API, create `frontend/.env.local` with `NEXT_PUBLIC_USE_MOCK=false` and `NEXT_PUBLIC_API_BASE_URL=http://localhost:8000`.
@@ -54,7 +89,11 @@ To point the UI at the API, create `frontend/.env.local` with `NEXT_PUBLIC_USE_M
   npm run report           # regenerates TEST_REPORT.md
   ```
 
+- **Latest run (Dec 8, 2026):** 149/149 pytest; 139/139 Playwright (api, live agents, ui). The suite runs with `QUICK_ORDER_STATUS=false` so its "Where is order NV…?" cases test the agents; the instant answer is covered by `backend/tests/test_tokens.py`.
 - **Backend unit/integration tests:** `cd backend && pytest` (no API key needed; the agent tests replay scripted model replies).
+- **CI:** [.github/workflows/ci.yml](.github/workflows/ci.yml) runs on every push and pull request: pytest, frontend lint and build, and the Playwright `api` project. None of them needs an OpenAI key. The live-agent and UI projects need the key, so run them locally.
+- **Health:** `GET /api/health` reports whether each workbook can be read (a file open in Excel shows here), the FAQ index, the chat engine and Gmail.
+- **RAG evaluation:** `cd backend && python -m eval.run_eval [--faithfulness]` scores retrieval (hit@1, hit@3, MRR) and answer faithfulness (RAGAS) on a labelled question set. Results: [backend/eval/RESULTS.md](backend/eval/RESULTS.md).
 
 ## Troubleshooting
 
@@ -63,4 +102,4 @@ To point the UI at the API, create `frontend/.env.local` with `NEXT_PUBLIC_USE_M
 | uvicorn: `[WinError 10013] An attempt was made to access a socket…` | Port 8000 is already in use, usually by another uvicorn. Find it with `Get-NetTCPConnection -LocalPort 8000` and stop that process, or use `--port 8001` (and update `NEXT_PUBLIC_API_BASE_URL`). |
 | UI: yellow "Can't reach the support API" banner | The backend isn't running or `NEXT_PUBLIC_API_BASE_URL` is wrong. Start uvicorn, then press Retry. |
 | Escalation tickets stay `queued`, no email arrives | `GMAIL_APP_PASSWORD` isn't a Google App password. See "Gmail escalation" in [backend/README.md](backend/README.md). |
-| VS Code: `Import "autogen_agentchat…" could not be resolved` | VS Code is using another Python. [.vscode/settings.json](.vscode/settings.json) points it at `backend/.venv`; if you picked an interpreter before, run **Python: Select Interpreter** and choose `backend\.venv\Scripts\python.exe`. |
+| VS Code: `Import "crewai…" could not be resolved` | VS Code is using another Python. [.vscode/settings.json](.vscode/settings.json) points it at `backend/.venv`; if you picked an interpreter before, run **Python: Select Interpreter** and choose `backend\.venv\Scripts\python.exe`. |

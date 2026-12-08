@@ -1,0 +1,974 @@
+{
+  "model": "gpt-4.1-mini",
+  "questions": 55,
+  "faithfulness_mean": 0.866,
+  "faithfulness_n": 39,
+  "fully_faithful": 22,
+  "answerable_from_faq": 38,
+  "answerable_retrieved_expected": 39,
+  "n_answerable": 47,
+  "no_answer_outcomes": {
+    "faq": 1,
+    "escalated": 7
+  },
+  "n_no_answer": 8,
+  "rows": [
+    {
+      "q": "I forgot my login, how can I get back into my account?",
+      "expected": "account_faq-1",
+      "type": "paraphrase",
+      "route": [
+        "managing_agent",
+        "support_agent"
+      ],
+      "agent": "support",
+      "outcome": "faq",
+      "retrieved": [
+        "account_faq-1",
+        "account_faq-3",
+        "account_faq-2"
+      ],
+      "reply": "If you forgot your login, you can click on the \"Forgot password\" link on the sign-in page. The reset link that you receive will be valid for 60 minutes. Let me know if you need any help with it!",
+      "faithfulness": 0.5,
+      "seconds": 17.2
+    },
+    {
+      "q": "how do I switch the email on my profile",
+      "expected": "account_faq-2",
+      "type": "paraphrase",
+      "route": [
+        "managing_agent",
+        "support_agent"
+      ],
+      "agent": "support",
+      "outcome": "faq",
+      "retrieved": [
+        "account_faq-2",
+        "account_faq-3",
+        "shipping_faq-1"
+      ],
+      "reply": "To switch the email on your profile, go to Account → Profile, enter the new email, and confirm it with the link we send. Your orders will move to the new email automatically. If you need any further help, just ask!",
+      "faithfulness": 0.8,
+      "seconds": 14.5
+    },
+    {
+      "q": "I want to close my NovaShop account permanently",
+      "expected": "account_faq-3",
+      "type": "paraphrase",
+      "route": [
+        "managing_agent",
+        "support_agent"
+      ],
+      "agent": "support",
+      "outcome": "faq",
+      "retrieved": [
+        "account_faq-3",
+        "account_faq-6"
+      ],
+      "reply": "To permanently close your NovaShop account, please go to Account → Privacy → Delete account. Your data will be deleted within 30 days, except for order records that we must keep for tax purposes. Let me know if you need help with anything else!",
+      "faithfulness": 0.75,
+      "seconds": 14.1
+    },
+    {
+      "q": "stop sending me promotional newsletters",
+      "expected": "account_faq-4",
+      "type": "paraphrase",
+      "route": [
+        "managing_agent",
+        "support_agent"
+      ],
+      "agent": "support",
+      "outcome": "faq",
+      "retrieved": [
+        "account_faq-4",
+        "account_faq-3"
+      ],
+      "reply": "You can stop receiving marketing emails by using the \"Unsubscribe\" link at the bottom of any marketing email, or by turning emails off in Account → Notifications. Order and shipping emails will still arrive.",
+      "faithfulness": 1.0,
+      "seconds": 14.4
+    },
+    {
+      "q": "is it safe to enter my credit card on your site",
+      "expected": "account_faq-5",
+      "type": "paraphrase",
+      "route": [
+        "managing_agent",
+        "support_agent"
+      ],
+      "agent": "support",
+      "outcome": "faq",
+      "retrieved": [
+        "account_faq-5",
+        "payments_faq-2"
+      ],
+      "reply": "Yes, it is safe to enter your credit card information on our site. Checkout is encrypted with TLS, and your card details are handled securely by our PCI-compliant payment provider. We never store full card numbers to protect your information.",
+      "faithfulness": 1.0,
+      "seconds": 14.1
+    },
+    {
+      "q": "something I added to my basket is gone",
+      "expected": "cart_faq-1",
+      "type": "paraphrase",
+      "route": [
+        "managing_agent",
+        "order_agent"
+      ],
+      "agent": "order",
+      "outcome": "no_retrieval",
+      "retrieved": [],
+      "reply": "You currently have an Insulated Water Bottle and two sets of Merino Wool Socks (3-pack) in your basket. Could you tell me which item seems to have gone missing?",
+      "faithfulness": null,
+      "seconds": 3.7
+    },
+    {
+      "q": "if I put something in the basket is it held for me",
+      "expected": "cart_faq-2",
+      "type": "paraphrase",
+      "route": [
+        "managing_agent",
+        "support_agent"
+      ],
+      "agent": "support",
+      "outcome": "faq",
+      "retrieved": [
+        "cart_faq-2",
+        "cart_faq-5",
+        "orders_faq-4"
+      ],
+      "reply": "No, items you put in your basket are not reserved or held for you. Stock is only reserved when you place the order, so popular items can sell out even if they are in your cart.",
+      "faithfulness": 1.0,
+      "seconds": 12.6
+    },
+    {
+      "q": "what's the max quantity of one thing I can buy",
+      "expected": "cart_faq-3",
+      "type": "paraphrase",
+      "route": [
+        "managing_agent",
+        "support_agent"
+      ],
+      "agent": "support",
+      "outcome": "faq",
+      "retrieved": [
+        "cart_faq-3",
+        "cart_faq-6"
+      ],
+      "reply": "Most items at NovaShop are limited to 10 per order. Limited-edition items may have their own specific limits shown on the product page. Let me know if you have any other questions!",
+      "faithfulness": 1.0,
+      "seconds": 13.0
+    },
+    {
+      "q": "the cost of an item in my basket went up",
+      "expected": "cart_faq-4",
+      "type": "paraphrase",
+      "route": [
+        "managing_agent",
+        "order_agent"
+      ],
+      "agent": "order",
+      "outcome": "no_retrieval",
+      "retrieved": [],
+      "reply": "The current prices in your basket are $24.50 for the Insulated Water Bottle and $18.00 each for the Merino Wool Socks (3-pack), with a subtotal of $60.50. If you'd like, I can help you review the prices or check if any promotions apply.",
+      "faithfulness": null,
+      "seconds": 3.9
+    },
+    {
+      "q": "can I still change my order after placing it",
+      "expected": "orders_faq-2",
+      "type": "paraphrase",
+      "route": [
+        "managing_agent",
+        "order_agent"
+      ],
+      "agent": "order",
+      "outcome": "no_retrieval",
+      "retrieved": [],
+      "reply": "You can change your order only if it hasn't shipped yet. What would you like to change? If you tell me your order ID or details, I can check if changes are possible.",
+      "faithfulness": null,
+      "seconds": 3.4
+    },
+    {
+      "q": "how can I tell if my purchase was successful",
+      "expected": "orders_faq-3",
+      "type": "paraphrase",
+      "route": [
+        "managing_agent",
+        "order_agent"
+      ],
+      "agent": "order",
+      "outcome": "no_retrieval",
+      "retrieved": [],
+      "reply": "You can tell your purchase was successful if the payment status shows \"paid\" and the order status is not \"cancelled.\" For example, your recent order for Running Sneakers is \"processing\" with payment \"paid,\" so that purchase was successful. If you'd like, I can check the status of a specific order for you.",
+      "faithfulness": null,
+      "seconds": 4.1
+    },
+    {
+      "q": "my purchase got cancelled, why?",
+      "expected": "orders_faq-5",
+      "type": "paraphrase",
+      "route": [
+        "managing_agent",
+        "support_agent"
+      ],
+      "agent": "support",
+      "outcome": "faq",
+      "retrieved": [
+        "orders_faq-5",
+        "payments_faq-4",
+        "orders_faq-2"
+      ],
+      "reply": "Your order may have been cancelled automatically if the payment didn't go through, the item sold out before shipping, or our fraud checks couldn't verify the order. You won't be charged for a cancelled order, and any hold on your card should be released within 3–5 business days. If you need more help, I can connect you with a support agent.",
+      "faithfulness": 0.833,
+      "seconds": 15.3
+    },
+    {
+      "q": "do I need to sign up to buy something",
+      "expected": "orders_faq-6",
+      "type": "paraphrase",
+      "route": [
+        "managing_agent",
+        "support_agent"
+      ],
+      "agent": "support",
+      "outcome": "faq",
+      "retrieved": [
+        "orders_faq-6",
+        "cart_faq-2",
+        "cart_faq-3"
+      ],
+      "reply": "You do not need to sign up to buy something. You can use guest checkout by providing an email address. You also have the option to create an account later with the same email to view your past orders.",
+      "faithfulness": 1.0,
+      "seconds": 12.7
+    },
+    {
+      "q": "how many days until I get my money back",
+      "expected": "payments_faq-1",
+      "type": "paraphrase",
+      "route": [
+        "managing_agent",
+        "support_agent"
+      ],
+      "agent": "support",
+      "outcome": "faq",
+      "retrieved": [
+        "payments_faq-1"
+      ],
+      "reply": "You will receive your refund to the original payment method within 5 to 7 business days after NovaShop receives your return. If you need more help, let me know!",
+      "faithfulness": 0.0,
+      "seconds": 11.7
+    },
+    {
+      "q": "my card was rejected at checkout",
+      "expected": "payments_faq-4",
+      "type": "paraphrase",
+      "route": [
+        "managing_agent",
+        "support_agent"
+      ],
+      "agent": "support",
+      "outcome": "faq",
+      "retrieved": [
+        "payments_faq-4",
+        "account_faq-5"
+      ],
+      "reply": "Usually, a card is rejected at checkout because the billing address doesn't match the card details, the card has expired, or your bank blocked the transaction as an unusual purchase. Please check your entered details or try another payment method. Your bank can give you the exact reason for the rejection. Let me know if you need more help!",
+      "faithfulness": 0.857,
+      "seconds": 15.8
+    },
+    {
+      "q": "I see two charges on my bank statement for one order",
+      "expected": "payments_faq-5",
+      "type": "paraphrase",
+      "route": [
+        "managing_agent",
+        "support_agent"
+      ],
+      "agent": "support",
+      "outcome": "faq",
+      "retrieved": [
+        "payments_faq-5",
+        "orders_faq-5",
+        "orders_faq-1"
+      ],
+      "reply": "You may see a temporary authorization hold next to the real charge on your bank statement. These holds usually disappear within 3–5 business days. If both charges are still there after that, please contact support with your order ID to help you further.",
+      "faithfulness": 0.8,
+      "seconds": 14.9
+    },
+    {
+      "q": "the thing I bought is now cheaper, can I get the difference back",
+      "expected": "payments_faq-8",
+      "type": "paraphrase",
+      "route": [
+        "managing_agent",
+        "support_agent"
+      ],
+      "agent": "support",
+      "outcome": "faq",
+      "retrieved": [
+        "payments_faq-8",
+        "cart_faq-4"
+      ],
+      "reply": "Yes, if the price of an item you bought drops within 14 days of your purchase, you can contact support and we will refund the difference. This refund policy does not apply to flash sales or clearance items. Let me know if you need help with this!",
+      "faithfulness": 1.0,
+      "seconds": 13.3
+    },
+    {
+      "q": "what if the product breaks after a few months",
+      "expected": "products_faq-1",
+      "type": "paraphrase",
+      "route": [
+        "managing_agent",
+        "support_agent"
+      ],
+      "agent": "support",
+      "outcome": "faq",
+      "retrieved": [
+        "products_faq-1"
+      ],
+      "reply": "If your product breaks after a few months, electronics come with a 1-year warranty, and bags and backpacks have a 2-year warranty against defects. You can contact support with your order ID to make a claim under the warranty.",
+      "faithfulness": 1.0,
+      "seconds": 12.5
+    },
+    {
+      "q": "I'm between two sizes, which should I pick",
+      "expected": "products_faq-2",
+      "type": "paraphrase",
+      "route": [
+        "managing_agent",
+        "support_agent"
+      ],
+      "agent": "support",
+      "outcome": "faq",
+      "retrieved": [
+        "products_faq-2"
+      ],
+      "reply": "If you're between two sizes, we recommend choosing the larger one. Each clothing and shoe page has a size guide to help you, and exchanges are free if you need to switch sizes.",
+      "faithfulness": 1.0,
+      "seconds": 11.8
+    },
+    {
+      "q": "when will a sold out product be available again",
+      "expected": "products_faq-3",
+      "type": "paraphrase",
+      "route": [
+        "managing_agent",
+        "support_agent"
+      ],
+      "agent": "support",
+      "outcome": "faq",
+      "retrieved": [
+        "products_faq-3",
+        "cart_faq-1"
+      ],
+      "reply": "Most items are restocked within 2–4 weeks. You can choose the \"Notify me\" option on the product page to get an email notification when the item is back in stock.",
+      "faithfulness": 1.0,
+      "seconds": 13.0
+    },
+    {
+      "q": "can I send back something I don't like",
+      "expected": "returns_policy-1",
+      "type": "paraphrase",
+      "route": [
+        "managing_agent",
+        "support_agent"
+      ],
+      "agent": "support",
+      "outcome": "faq",
+      "retrieved": [
+        "returns_policy-6",
+        "returns_policy-1",
+        "returns_policy-2"
+      ],
+      "reply": "Yes, you can return items you don't like within 30 days of delivery as long as they are in their original condition. You can start a return from your order page and a prepaid return label will be emailed to you. Note that final-sale items, gift cards, opened personal-care products, and underwear can't be returned unless they arrived damaged or faulty.",
+      "faithfulness": 0.875,
+      "seconds": 16.8
+    },
+    {
+      "q": "do I have to pay to send items back",
+      "expected": "returns_policy-3",
+      "type": "paraphrase",
+      "route": [
+        "managing_agent",
+        "support_agent"
+      ],
+      "agent": "support",
+      "outcome": "faq",
+      "retrieved": [
+        "returns_policy-3",
+        "returns_policy-1",
+        "returns_policy-4"
+      ],
+      "reply": "For orders shipped within the US, return shipping is free—you can use the prepaid label we provide. For international orders, the cost of return shipping will be deducted from your refund. Let me know if you need help with starting a return!",
+      "faithfulness": 0.75,
+      "seconds": 13.2
+    },
+    {
+      "q": "my parcel came broken",
+      "expected": "returns_policy-4",
+      "type": "paraphrase",
+      "route": [
+        "managing_agent",
+        "support_agent"
+      ],
+      "agent": "support",
+      "outcome": "faq",
+      "retrieved": [
+        "shipping_faq-7",
+        "returns_policy-4"
+      ],
+      "reply": "I'm sorry to hear that your parcel arrived broken. Please contact us within 14 days of delivery with a photo of the damaged item. We will send you a replacement or give you a full refund, and you won't need to pay for return shipping.",
+      "faithfulness": 0.8,
+      "seconds": 15.2
+    },
+    {
+      "q": "can I swap my shirt for a bigger size",
+      "expected": "returns_policy-5",
+      "type": "paraphrase",
+      "route": [
+        "managing_agent",
+        "support_agent"
+      ],
+      "agent": "support",
+      "outcome": "faq",
+      "retrieved": [
+        "returns_policy-5",
+        "products_faq-2",
+        "orders_faq-2"
+      ],
+      "reply": "Yes, you can exchange your shirt for a bigger size. Just choose 'Exchange' when you start a return, and we will ship the new size as soon as the carrier scans your return. Let me know if you need help starting the return process!",
+      "faithfulness": 0.75,
+      "seconds": 13.8
+    },
+    {
+      "q": "someone gave me a present I don't want, can I send it back",
+      "expected": "returns_policy-6",
+      "type": "paraphrase",
+      "route": [
+        "managing_agent",
+        "support_agent"
+      ],
+      "agent": "support",
+      "outcome": "faq",
+      "retrieved": [
+        "returns_policy-6",
+        "returns_policy-1",
+        "returns_policy-2"
+      ],
+      "reply": "Yes, you can return a gift within 30 days of delivery if you have the gift receipt or order number. The refund will be issued as store credit to the gift recipient. Let me know if you need help with the return process!",
+      "faithfulness": 0.667,
+      "seconds": 14.0
+    },
+    {
+      "q": "how fast will my package arrive",
+      "expected": "shipping_faq-3",
+      "type": "paraphrase",
+      "route": [
+        "managing_agent",
+        "order_agent"
+      ],
+      "agent": "order",
+      "outcome": "no_retrieval",
+      "retrieved": [],
+      "reply": "Your package of the Travel Backpack is out for delivery and expected to arrive today, Monday, Dec 7. If you have another order in mind, let me know!",
+      "faithfulness": null,
+      "seconds": 4.3
+    },
+    {
+      "q": "do you send orders abroad",
+      "expected": "shipping_faq-4",
+      "type": "paraphrase",
+      "route": [
+        "managing_agent",
+        "support_agent"
+      ],
+      "agent": "support",
+      "outcome": "faq",
+      "retrieved": [
+        "shipping_faq-4",
+        "orders_faq-8",
+        "shipping_faq-8"
+      ],
+      "reply": "Yes, NovaShop ships internationally to over 40 countries. It usually takes 7–14 business days for delivery, and any import duties and taxes are shown at checkout and charged upfront, so you won't have surprise fees upon delivery.",
+      "faithfulness": 1.0,
+      "seconds": 14.0
+    },
+    {
+      "q": "my tracking has been stuck for days",
+      "expected": "shipping_faq-6",
+      "type": "paraphrase",
+      "route": [
+        "managing_agent",
+        "order_agent"
+      ],
+      "agent": "order",
+      "outcome": "no_retrieval",
+      "retrieved": [],
+      "reply": "Your recent orders have either no tracking number yet or are out for delivery with the latest update being today for your Travel Backpack with UPS. If you specify which order or tracking number you mean, I can check the details or advise you on next steps.",
+      "faithfulness": null,
+      "seconds": 4.7
+    },
+    {
+      "q": "it says delivered but there's nothing at my door",
+      "expected": "shipping_faq-7",
+      "type": "paraphrase",
+      "route": [
+        "managing_agent",
+        "support_agent"
+      ],
+      "agent": "support",
+      "outcome": "escalated",
+      "retrieved": [
+        "shipping_faq-7",
+        "shipping_faq-8"
+      ],
+      "reply": "Please check with your neighbors and your building's mail room, and wait 24 hours, as sometimes carriers mark parcels delivered early. If you still don't find it, you can fill out the form below to contact our support team, who will help you with a replacement or refund. The form is below, and after you review it and press Send, our team will reply by email within 24 hours.",
+      "faithfulness": null,
+      "seconds": 9.1
+    },
+    {
+      "q": "can I pick the day my parcel arrives",
+      "expected": "shipping_faq-9",
+      "type": "paraphrase",
+      "route": [
+        "managing_agent",
+        "support_agent"
+      ],
+      "agent": "support",
+      "outcome": "faq",
+      "retrieved": [
+        "shipping_faq-9",
+        "orders_faq-2",
+        "shipping_faq-5"
+      ],
+      "reply": "Not yet. You can see the estimated delivery date at checkout and on the order page.",
+      "faithfulness": 1.0,
+      "seconds": 12.3
+    },
+    {
+      "q": "what does delivery cost",
+      "expected": "shipping_faq-2",
+      "type": "paraphrase",
+      "route": [
+        "managing_agent",
+        "support_agent"
+      ],
+      "agent": "support",
+      "outcome": "faq",
+      "retrieved": [
+        "shipping_faq-2",
+        "shipping_faq-3",
+        "returns_policy-3"
+      ],
+      "reply": "Standard shipping is free on orders over $50. Express shipping, which takes 1–2 days, costs $9.99. Let me know if you need more details!",
+      "faithfulness": 1.0,
+      "seconds": 13.1
+    },
+    {
+      "q": "Klarna",
+      "expected": "payments_faq-3",
+      "type": "keyword",
+      "route": [
+        "managing_agent",
+        "support_agent"
+      ],
+      "agent": "support",
+      "outcome": "faq",
+      "retrieved": [
+        "payments_faq-3"
+      ],
+      "reply": "Yes, NovaShop accepts Klarna as a payment method for orders over $50. You can pay in four interest-free installments, one every two weeks. Let me know if you want more details!",
+      "faithfulness": 1.0,
+      "seconds": 14.9
+    },
+    {
+      "q": "do you take American Express?",
+      "expected": "payments_faq-2",
+      "type": "keyword",
+      "route": [
+        "managing_agent",
+        "support_agent"
+      ],
+      "agent": "support",
+      "outcome": "escalated",
+      "retrieved": [
+        "account_faq-6"
+      ],
+      "reply": "I don't have specific info about whether NovaShop accepts American Express. I've opened a form here for you to contact our support team directly about this. Please check the form below, fill in any details you'd like, and press Send. They will reply by email within 24 hours.",
+      "faithfulness": null,
+      "seconds": 8.5
+    },
+    {
+      "q": "NovaPoints",
+      "expected": "account_faq-6",
+      "type": "keyword",
+      "route": [
+        "managing_agent",
+        "support_agent"
+      ],
+      "agent": "support",
+      "outcome": "faq",
+      "retrieved": [
+        "account_faq-6"
+      ],
+      "reply": "NovaPoints is a loyalty program at NovaShop where you earn 1 point for every $1 spent. You can redeem 100 points for $5 off your purchase. Points expire after 12 months without activity in your account. Let me know if you want details on how to check your points or redeem them!",
+      "faithfulness": 0.75,
+      "seconds": 13.5
+    },
+    {
+      "q": "PO box",
+      "expected": "shipping_faq-8",
+      "type": "keyword",
+      "route": [
+        "managing_agent",
+        "support_agent"
+      ],
+      "agent": "support",
+      "outcome": "faq",
+      "retrieved": [
+        "shipping_faq-8",
+        "shipping_faq-1",
+        "shipping_faq-4"
+      ],
+      "reply": "We do deliver to PO boxes with standard shipping. However, for express shipping, a street address is required. Let me know if you need help with anything else!",
+      "faithfulness": 1.0,
+      "seconds": 12.4
+    },
+    {
+      "q": "10,000 mAh power bank on a flight",
+      "expected": "products_faq-6",
+      "type": "keyword",
+      "route": [
+        "managing_agent",
+        "support_agent"
+      ],
+      "agent": "support",
+      "outcome": "faq",
+      "retrieved": [
+        "products_faq-6"
+      ],
+      "reply": "Yes, you can carry our 10,000 mAh power bank on a flight. It is under the airline limit of 100 Wh. Please keep it in your carry-on bag and do not put it in checked luggage.",
+      "faithfulness": 1.0,
+      "seconds": 15.1
+    },
+    {
+      "q": "merino socks",
+      "expected": "products_faq-5",
+      "type": "keyword",
+      "route": [
+        "managing_agent",
+        "support_agent"
+      ],
+      "agent": "support",
+      "outcome": "faq",
+      "retrieved": [
+        "products_faq-5"
+      ],
+      "reply": "NovaShop offers merino wool socks that you can machine wash cold on a wool cycle and lay flat to dry. Do not tumble dry or use bleach to keep them in good condition. If you have any other questions about these socks, feel free to ask!",
+      "faithfulness": 0.571,
+      "seconds": 14.8
+    },
+    {
+      "q": "PCI compliant",
+      "expected": "account_faq-5",
+      "type": "keyword",
+      "route": [
+        "managing_agent",
+        "support_agent"
+      ],
+      "agent": "support",
+      "outcome": "faq",
+      "retrieved": [
+        "account_faq-5"
+      ],
+      "reply": "Yes, NovaShop uses a PCI-compliant payment provider to handle card details securely. Your personal and payment information is protected with encrypted checkout (TLS), and full card numbers are never stored by NovaShop.",
+      "faithfulness": 1.0,
+      "seconds": 12.4
+    },
+    {
+      "q": "promo code",
+      "expected": "payments_faq-6",
+      "type": "keyword",
+      "route": [
+        "managing_agent",
+        "support_agent"
+      ],
+      "agent": "support",
+      "outcome": "faq",
+      "retrieved": [
+        "payments_faq-6"
+      ],
+      "reply": "You can enter a promo code in the \"Gift card or promo code\" field at checkout. You can use one promo code per order, and gift cards can be combined with a promo code. Let me know if you need help applying it!",
+      "faithfulness": 0.75,
+      "seconds": 12.6
+    },
+    {
+      "q": "sales tax",
+      "expected": "payments_faq-7",
+      "type": "keyword",
+      "route": [
+        "managing_agent",
+        "support_agent"
+      ],
+      "agent": "support",
+      "outcome": "faq",
+      "retrieved": [
+        "payments_faq-7"
+      ],
+      "reply": "NovaShop prices do not include sales tax. The sales tax is calculated at checkout based on your shipping address. If you need help with anything else, just let me know!",
+      "faithfulness": 0.667,
+      "seconds": 11.4
+    },
+    {
+      "q": "gift wrapping $4.99",
+      "expected": "orders_faq-7",
+      "type": "keyword",
+      "route": [
+        "managing_agent",
+        "support_agent"
+      ],
+      "agent": "support",
+      "outcome": "faq",
+      "retrieved": [
+        "orders_faq-7"
+      ],
+      "reply": "Yes, you can add gift wrapping for $4.99 per item by choosing \"Gift options\" at checkout. A free gift message is also included, and gift orders come with a receipt that hides the price. Let me know if you want help with anything else!",
+      "faithfulness": 1.0,
+      "seconds": 12.4
+    },
+    {
+      "q": "20 units business pricing",
+      "expected": "orders_faq-8",
+      "type": "keyword",
+      "route": [
+        "managing_agent",
+        "support_agent"
+      ],
+      "agent": "support",
+      "outcome": "faq",
+      "retrieved": [
+        "orders_faq-8"
+      ],
+      "reply": "For orders of 20 or more units of one item, NovaShop offers business pricing and invoicing. You can contact support to get more details and arrange your business order pricing.",
+      "faithfulness": 1.0,
+      "seconds": 12.4
+    },
+    {
+      "q": "lost return label",
+      "expected": "returns_policy-7",
+      "type": "keyword",
+      "route": [
+        "managing_agent",
+        "support_agent"
+      ],
+      "agent": "support",
+      "outcome": "faq",
+      "retrieved": [
+        "returns_policy-7"
+      ],
+      "reply": "You can open your order page and download the return label again. If you have trouble finding it, you can also contact support to re-send the label to your email.",
+      "faithfulness": 1.0,
+      "seconds": 12.1
+    },
+    {
+      "q": "Express $9.99",
+      "expected": "shipping_faq-2",
+      "type": "keyword",
+      "route": [
+        "managing_agent",
+        "support_agent"
+      ],
+      "agent": "support",
+      "outcome": "faq",
+      "retrieved": [
+        "shipping_faq-2"
+      ],
+      "reply": "Express shipping costs $9.99 for 1 to 2 days delivery. Standard shipping is free on orders over $50. Let me know if you want more details!",
+      "faithfulness": 1.0,
+      "seconds": 10.8
+    },
+    {
+      "q": "Save for later",
+      "expected": "cart_faq-5",
+      "type": "keyword",
+      "route": [
+        "managing_agent",
+        "order_agent"
+      ],
+      "agent": "order",
+      "outcome": "no_retrieval",
+      "retrieved": [],
+      "reply": "I see you have an Insulated Water Bottle and a 3-pack of Merino Wool Socks in your cart. Could you please clarify what you mean by \"Save for later\"? Would you like me to remove these items from the cart but save them so you can re-add them later?",
+      "faithfulness": null,
+      "seconds": 4.1
+    },
+    {
+      "q": "minimum order value",
+      "expected": "cart_faq-6",
+      "type": "keyword",
+      "route": [
+        "managing_agent",
+        "support_agent"
+      ],
+      "agent": "support",
+      "outcome": "faq",
+      "retrieved": [
+        "cart_faq-6",
+        "orders_faq-8"
+      ],
+      "reply": "There is no minimum order value at NovaShop, but orders over $50 qualify for free standard shipping. If you have any other questions, feel free to ask!",
+      "faithfulness": 0.667,
+      "seconds": 11.5
+    },
+    {
+      "q": "Unsubscribe link",
+      "expected": "account_faq-4",
+      "type": "keyword",
+      "route": [
+        "managing_agent",
+        "support_agent"
+      ],
+      "agent": "support",
+      "outcome": "faq",
+      "retrieved": [
+        "account_faq-4"
+      ],
+      "reply": "You can stop marketing emails by using the 'Unsubscribe' link at the bottom of any marketing email you receive. Alternatively, you can go to your Account settings, then Notifications, to turn off marketing emails. Order and shipping emails will still be sent to you.",
+      "faithfulness": 1.0,
+      "seconds": 13.4
+    },
+    {
+      "q": "do you have a physical store in Chicago?",
+      "expected": null,
+      "type": "no_answer",
+      "route": [
+        "managing_agent",
+        "support_agent"
+      ],
+      "agent": "support",
+      "outcome": "escalated",
+      "retrieved": [],
+      "reply": "I don't have information about a physical store in Chicago for NovaShop. I've opened a form below for you to contact our support team directly. Please check it and press Send, and they'll reply to you by email within 24 hours.",
+      "faithfulness": null,
+      "seconds": 7.9
+    },
+    {
+      "q": "can I pay with bitcoin?",
+      "expected": null,
+      "type": "no_answer",
+      "route": [
+        "managing_agent",
+        "support_agent"
+      ],
+      "agent": "support",
+      "outcome": "faq",
+      "retrieved": [
+        "payments_faq-3",
+        "payments_faq-2"
+      ],
+      "reply": "NovaShop accepts payment by Visa, Mastercard, American Express, Discover, PayPal, Apple Pay, Google Pay, and NovaShop gift cards. Bitcoin is not listed as an accepted payment method. If you have any other questions, feel free to ask!",
+      "faithfulness": 1.0,
+      "seconds": 16.1
+    },
+    {
+      "q": "do you price match competitors?",
+      "expected": null,
+      "type": "no_answer",
+      "route": [
+        "managing_agent",
+        "support_agent"
+      ],
+      "agent": "support",
+      "outcome": "escalated",
+      "retrieved": [
+        "payments_faq-8"
+      ],
+      "reply": "I can't confirm if we do price matching with competitors from the info I have. I've opened a form for you below to contact our support team directly. Please fill it out and send it, and they'll reply by email within 24 hours.",
+      "faithfulness": null,
+      "seconds": 7.3
+    },
+    {
+      "q": "what is your customer service phone number?",
+      "expected": null,
+      "type": "no_answer",
+      "route": [
+        "managing_agent",
+        "support_agent"
+      ],
+      "agent": "support",
+      "outcome": "escalated",
+      "retrieved": [],
+      "reply": "I'm sorry, but I don't have a customer service phone number to give you. I've opened a contact form below for you to send your message to our support team. Please fill it out and send it, and they will get back to you by email within 24 hours.",
+      "faithfulness": null,
+      "seconds": 8.0
+    },
+    {
+      "q": "do you offer student discounts?",
+      "expected": null,
+      "type": "no_answer",
+      "route": [
+        "managing_agent",
+        "support_agent"
+      ],
+      "agent": "support",
+      "outcome": "escalated",
+      "retrieved": [
+        "account_faq-6",
+        "payments_faq-8"
+      ],
+      "reply": "I don't have information about student discounts at NovaShop. I've opened a form below for you to contact our support team directly. You can check and send it, and they will reply to you by email within 24 hours.",
+      "faithfulness": null,
+      "seconds": 7.1
+    },
+    {
+      "q": "are your products vegan?",
+      "expected": null,
+      "type": "no_answer",
+      "route": [
+        "managing_agent",
+        "support_agent"
+      ],
+      "agent": "support",
+      "outcome": "escalated",
+      "retrieved": [
+        "products_faq-1"
+      ],
+      "reply": "I don't have confirmation if our products are vegan from the FAQs. I've opened a form below for you to contact our support team directly. Please review and send it, and they'll get back to you by email within 24 hours.",
+      "faithfulness": null,
+      "seconds": 7.8
+    },
+    {
+      "q": "can I pick up my order in a store?",
+      "expected": null,
+      "type": "no_answer",
+      "route": [
+        "managing_agent",
+        "support_agent"
+      ],
+      "agent": "support",
+      "outcome": "escalated",
+      "retrieved": [
+        "orders_faq-4",
+        "orders_faq-2",
+        "orders_faq-8"
+      ],
+      "reply": "I don't have information on whether you can pick up your order in a store. I've shown a form below for you to contact our support team directly about this. Please check the form and press Send—our team will reply by email within 24 hours.",
+      "faithfulness": null,
+      "seconds": 8.0
+    },
+    {
+      "q": "do you sell refurbished laptops?",
+      "expected": null,
+      "type": "no_answer",
+      "route": [
+        "managing_agent",
+        "support_agent"
+      ],
+      "agent": "support",
+      "outcome": "escalated",
+      "retrieved": [],
+      "reply": "I can't confirm if NovaShop sells refurbished laptops based on the information I have. I've opened a form below for you to contact our support team directly. Please check it, send your message, and they will reply by email within 24 hours.",
+      "faithfulness": null,
+      "seconds": 7.8
+    }
+  ]
+}
