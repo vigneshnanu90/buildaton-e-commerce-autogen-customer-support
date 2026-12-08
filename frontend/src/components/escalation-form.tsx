@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, Clock, Loader2, Mail, Paperclip, Send } from "lucide-react";
 import { api } from "@/lib/api";
 import { ApiError } from "@/lib/api/http";
@@ -70,12 +70,19 @@ export function EscalationForm({ orderId, conversationId, compact = false, onSen
   useEffect(() => { api.listOrders(user.email).then(setOrders).catch(() => setOrders([])); }, [user.email]);
   const [ticket, setTicket] = useState<EscalationTicket | null>(null);
   const [duplicate, setDuplicate] = useState<EscalationTicket | null>(null);
+  // the form is much taller than the confirmation that replaces it: bring the confirmation into view
+  // instead of leaving the chat list to jump when its scroll height drops
+  const doneRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (ticket || duplicate) doneRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [ticket, duplicate]);
   const inChat = conversationId ? chatFiles : [];
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
     setForm((f) => ({ ...f, [k]: e.target.value }));
 
-  if (ticket) return <TicketConfirmation ticket={ticket} sent={{ subject: form.subject, order_id: form.order_id || undefined }} compact={compact} />;
-  if (duplicate) return <TicketConfirmation ticket={duplicate} compact={compact} duplicate />;
+  if (ticket)
+    return <div ref={doneRef}><TicketConfirmation ticket={ticket} sent={{ subject: form.subject, order_id: form.order_id || undefined }} compact={compact} /></div>;
+  if (duplicate) return <div ref={doneRef}><TicketConfirmation ticket={duplicate} compact={compact} duplicate /></div>;
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();

@@ -60,7 +60,10 @@ html { --dock: 0px; }
 .dot:nth-child(3) { animation-delay: .3s }
 
 @keyframes rise { from { opacity: 0; transform: translateY(6px) } to { opacity: 1; transform: none } }
-.rise { animation: rise .25s ease-out both; }
+/* backwards, not both: after the animation nothing stays applied, so a chat message doesn't keep its own
+   compositing layer. Kept layers left stale pixels (ghost text) when the list shrank, e.g. the escalation
+   form turning into the short ticket card. */
+.rise { animation: rise .25s ease-out backwards; }
 
 /* ---- NovaShop motion system (home page) ---- */
 /* edge-to-edge section inside the centred <main>; stops at the docked chat */

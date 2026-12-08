@@ -23,6 +23,7 @@ class SupportState(BaseModel):
     turns: int = 0
     reply: str | None = None
     speaker: str = MANAGING               # the agent that wrote the reply
+    routed_to: str | None = None          # set by fast routing (app/agents/fast_route.py): skip the Managing LLM call
 
 
 class SupportFlow(Flow[SupportState]):
@@ -48,7 +49,12 @@ class SupportFlow(Flow[SupportState]):
 
     @start()
     def receive_message(self):
-        self.state.next_agent = MANAGING  # the Managing Agent always speaks first
+        if self.state.routed_to:  # an obvious message: the Managing Agent's handoff, decided without its LLM call
+            self._log.add(MANAGING, "turn")
+            self._log.add(MANAGING, "handoff", self.state.routed_to, content="fast route")
+            self.state.previous_agent, self.state.next_agent = MANAGING, self.state.routed_to
+        else:
+            self.state.next_agent = MANAGING  # the Managing Agent speaks first
 
     async def _agent_turn(self, name: str) -> None:
         self.state.turns += 1

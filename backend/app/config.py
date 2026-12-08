@@ -56,6 +56,8 @@ class Settings(BaseSettings):
     quick_order_status: bool = True  # plain "where is order NV…?" answered from orders.xlsx, no LLM call
     agent_max_turns: int = 6      # agent turns per message (each handoff starts one); stops handoff loops
     agent_max_iter: int = 6       # tool-call iterations per agent turn
+    fast_routing: bool = True     # obvious order / support messages skip the Managing Agent's LLM call (fast_route.py)
+    agent_warmup: bool = True     # load CrewAI and run one offline flow at startup, so the first message isn't slow
     # A stuck LLM call must not hang the chat: each call gives up after OPENAI_TIMEOUT_S, a whole reply
     # after CHAT_TIMEOUT_S (in "auto" mode the keyword router then answers instead).
     openai_timeout_s: float = 30
