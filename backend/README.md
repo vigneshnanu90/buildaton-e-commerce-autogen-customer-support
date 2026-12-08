@@ -41,7 +41,8 @@ backend/
                        safety (the gate), chat (gate, then agents or rules)
     rag/               embeddings.py (OpenAI / offline hash), vector_store.py (ChromaDB vectors + BM25, hybrid search)
     agents/            crew/ (prompts, run log, agents, SupportFlow), tools/ (orders, cart, support, common),
-                       runner.py (run → ChatResponse), streaming.py (live reply text), rules_router.py
+                       runner.py (run → ChatResponse), streaming.py (live reply text),
+                       usage.py (tokens per request), rules_router.py
     routers/           HTTP layer only
   data/
     orders.xlsx        sheets: orders · order_events (timeline) · catalog (200 products with brand and stock)
@@ -274,7 +275,7 @@ Defects the suite found in the agents, now fixed (details in the report):
 | ID | Defect | Fix |
 |---|---|---|
 | DEF-01 | An off-topic question was saved to the FAQ knowledge base as a learned answer | Managing Agent declines off-topic questions; `record_answer` has an `off_topic` basis that is never saved; unit test `test_off_topic_answer_is_not_saved` |
-| DEF-02 | After "add a yoga mat", "remove it again" could get "removed" in the reply with no tool call, leaving the row in `cart.xlsx` | Prompt rules in [app/agents/crew.py](app/agents/crew.py): every change through a tool in that turn, follow-ups go to the previous specialist, no claimed actions without a tool; 12/12 correct when re-measured |
+| DEF-02 | After "add a yoga mat", "remove it again" could get "removed" in the reply with no tool call, leaving the row in `cart.xlsx` | Prompt rules in [app/agents/crew/prompts.py](app/agents/crew/prompts.py): every change through a tool in that turn, follow-ups go to the previous specialist, no claimed actions without a tool; 12/12 correct when re-measured |
 
 Run it from the repo root: `cd e2e && npm install && npx playwright install chromium && npx playwright test` (`--project=api` for the API cases only: no chat-model calls, only embeddings for the FAQ searches; the UI build still starts, because Playwright starts every configured server). A full run makes about 45 chat calls and takes about 8 minutes.
 

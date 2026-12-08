@@ -77,7 +77,7 @@
 <div id="canvas">
   <header>
     <h1>NovaShop E-Commerce Support Agent: Multi-Agent Architecture</h1>
-    <p>3D Next.js UI with a Live Route • FastAPI • Safety gate • Instant order status • CrewAI Flow with 3 agents • Hybrid RAG (ChromaDB + BM25) • Gmail escalation • per-reply token metering</p>
+    <p>3D Next.js UI with a Live Route • FastAPI • Safety gate • Instant order status • CrewAI Flow with 3 agents • Hybrid RAG • SSE streaming • Gmail escalation • per-request token metering</p>
   </header>
 
   <!-- 1. Users & frontend -->
@@ -89,9 +89,9 @@
       <div class="box blue" id="b2"><h3><span class="num">2</span>Self-service pages</h3>
         <p>3D home (three.js hero) · <b>Live Route</b> map · scroll-driven <b>parcel tracker</b> · cart &amp; FAQ search · Orders, Cart, Help center, Contact support pages · <b>10 test customers</b>.</p></div>
       <div class="box blue" id="b3"><h3><span class="num">3</span>REST calls to the API</h3>
-        <p><code>X-User-Id</code> on every call · <code>POST /api/chat</code> {conversation_id, message, attachment_ids} · <code>POST /api/attachments</code> · orders, cart, catalog, FAQs, escalations.</p></div>
+        <p><code>X-User-Id</code> on every call · <code>POST /api/chat/stream</code> (SSE) or <code>/api/chat</code> {conversation_id, message, attachment_ids} · <code>POST /api/attachments</code> · orders, cart, catalog, FAQs, escalations.</p></div>
       <div class="box teal" id="b9"><h3><span class="num">10</span>Reply, cards &amp; Live Route</h3>
-        <p>Reply + order / cart / FAQ / substitute / escalation cards and status-aware chips. The <b>Live Route</b> lights You → Safety → Managing → specialist → data <b>once</b> per question, with that reply’s <b>tokens · calls</b>; the tracker shows the order.</p></div>
+        <p>Reply streams in as it’s written, then order / cart / FAQ / substitute / escalation cards and chips. The <b>Live Route</b> lights You → Safety → Managing → specialist → data <b>live</b>, once per question, with that reply’s <b>tokens · calls</b>; the tracker shows the order.</p></div>
     </div>
   </section>
 
@@ -145,16 +145,16 @@
     <div class="card purple"><h4>🔀 Agent Orchestration</h4><ul>
       <li><code>await flow.kickoff_async()</code> per message</li>
       <li>Handoffs = transfer tools + Flow router</li>
-      <li>No delegation, no tool-result cache, turn &amp; iteration caps</li></ul></div>
+      <li>Steps &amp; reply text streamed live (SSE) · turn &amp; iteration caps</li></ul></div>
     <div class="card rose"><h4>💸 Token use (per reply)</h4><ul>
-      <li>Metered per agent turn (delta of the shared LLM’s counters)</li>
+      <li>Counted per request (ContextVar): overlapping replies stay separate</li>
       <li>Status by ID: <b>0</b> · order lookup ≈ <b>5.3k</b> · my orders ≈ <b>6.5k</b> (was ~10k) · FAQ ≈ 6.6k</li></ul></div>
     <div class="card orange"><h4>🔎 Hybrid RAG (measured)</h4><ul>
       <li>cosine + 0.07 × BM25: hit@1 <b>93.6%</b> (dense 91.5%)</li>
       <li>hit@3 100% · MRR 0.965 · RAGAS faithfulness 0.866</li>
       <li>Exact keyword matches kept as related FAQs</li></ul></div>
     <div class="card green"><h4>✅ Quality &amp; Config</h4><ul>
-      <li>149/149 pytest · 139/139 Playwright e2e (UI + API + live agents)</li>
+      <li>158/158 pytest · 139/139 Playwright e2e · ruff + mypy in CI</li>
       <li>Models, limits &amp; RAG settings from <code>.env</code></li>
       <li>CrewAI telemetry off · Gmail off in tests</li></ul></div>
   </section>

@@ -315,7 +315,7 @@
 </table>
 
 <h2 id="tokens">Token use and cost</h2>
-<p>Only agent replies cost OpenAI tokens; the safety gate, the instant order status and the keyword router cost nothing. Each reply carries its own <code>usage</code> (prompt, completion and total tokens, LLM calls), shown on the Live Route as "N tokens · M calls". It is measured per agent turn as the change in the shared LLM's counters, because CrewAI's own figure is the running total since the server started.</p>
+<p>Only agent replies cost OpenAI tokens; the safety gate, the instant order status and the keyword router cost nothing. Each reply carries its own <code>usage</code> (prompt, completion and total tokens, LLM calls), shown on the Live Route as "N tokens · M calls". The LLM client is shared by every request, so its own counters add up all messages, including ones running at the same time. Instead, every call's usage is added to the run log of the message that made it, found through a context variable (<code>app/agents/usage.py</code>), so concurrent replies never count each other's tokens.</p>
 <table>
 <thead><tr><th>Question</th><th>Tokens per reply</th><th>LLM calls</th></tr></thead>
 <tbody>
