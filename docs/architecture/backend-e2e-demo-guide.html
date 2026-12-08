@@ -149,7 +149,7 @@
 <li><p><strong>Engine choice.</strong> With an OpenAI key (or <code>CHAT_ENGINE=agents</code>), the agents answer. With no key, the keyword router answers (step 12).</p></li>
 <li><p><strong>CrewAI flow</strong> (<code>runner.run_chat</code> → <code>SupportFlow</code>). A fresh flow and fresh agents are built for every message; the shared LLM client is reused. The task text is the last 6 exchanges of this conversation plus the new message. Then:</p>
 <ol>
-<li>The <strong>Managing Agent</strong> always speaks first. It replies itself to greetings, thanks and off-topic questions; otherwise it calls <code>transfer_to_order_agent</code> or <code>transfer_to_support_agent</code>.</li>
+<li>The <strong>Managing Agent</strong> speaks first. It replies itself to greetings, thanks and off-topic questions; otherwise it calls <code>transfer_to_order_agent</code> or <code>transfer_to_support_agent</code>. <strong>Fast routing</strong> (<code>app/agents/fast_route.py</code>, <code>FAST_ROUTING</code>): an obvious message (an order ID, "my order", "my cart", add to / remove from the cart, a human, "… policy") is handed to its specialist without this LLM call; the route still shows Managing → specialist. Greetings, follow-ups, general questions, complaints and mixed messages still go through the Managing Agent's LLM.</li>
 <li>A transfer tool ends that agent's turn (<code>result_as_answer</code>). The flow's router starts the named agent next, telling it who handed the message over.</li>
 <li>The <strong>specialist</strong> calls its tools (up to 6 tool calls per turn) and writes the reply, or hands off again (Order ↔ Support, or back to Managing).</li>
 <li>The flow stops when an agent replies, or after 6 agent turns.</li>
@@ -201,11 +201,11 @@
 
 <h3>H2 in detail: order question the agents handle</h3>
 <ol>
-<li>The flow starts the <strong>Managing Agent</strong> with the conversation and "Is my order on the way?". It calls <code>transfer_to_order_agent</code> (LLM call 1).</li>
-<li>The <strong>Order Agent</strong> reads its instructions ("when the customer says just 'my order', call list_my_orders and answer about the order marked furthest_along") and calls <code>list_my_orders</code> (LLM call 2). The tool itself ranks the open orders (out for delivery, then shipped, …; ties: due soonest) and marks the first one, so the model never has to compare statuses and dates.</li>
+<li>"My order" makes this an obvious order question, so fast routing logs the <strong>Managing Agent</strong>'s handoff to the Order Agent without an LLM call (with <code>FAST_ROUTING=false</code> the Managing Agent calls <code>transfer_to_order_agent</code> itself: one more call, about 800 tokens).</li>
+<li>The <strong>Order Agent</strong> reads its instructions ("when the customer says just 'my order', call list_my_orders and answer about the order marked furthest_along") and calls <code>list_my_orders</code> (LLM call 1). The tool itself ranks the open orders (out for delivery, then shipped, …; ties: due soonest) and marks the first one, so the model never has to compare statuses and dates.</li>
 <li>The tool loads Alex's 16 orders. The run log keeps the full records; the model gets each order cut to ID, product, status, dates, payment, carrier, tracking and what the customer can do.</li>
-<li>The agent writes the reply with the date as given in <code>eta_text</code> ("Wed, Dec 9 (tomorrow)") (LLM call 3).</li>
-<li>The runner keeps only the order cards the reply mentions, sets <code>tool: "orders_xlsx"</code>, status-aware chips and <code>usage</code> (about 6,500 tokens, 3 calls).</li>
+<li>The agent writes the reply with the date as given in <code>eta_text</code> ("Wed, Dec 9 (tomorrow)") (LLM call 2).</li>
+<li>The runner keeps only the order cards the reply mentions, sets <code>tool: "orders_xlsx"</code>, status-aware chips and <code>usage</code> (about 5,900 tokens, 2 calls; about 2 s).</li>
 </ol>
 
 <h3>H12 in detail: FAQ answer with RAG</h3>
@@ -329,6 +329,7 @@
 <p>About 98% of the tokens are input. Each LLM call resends the agent's instructions, its tool descriptions, the chat history and earlier tool results, so cost grows with the number of calls in a turn. Four things keep it down:</p>
 <ul>
 <li><strong>Instant order status:</strong> plain status questions skip the agents (<code>QUICK_ORDER_STATUS</code>).</li>
+<li><strong>Fast first reply:</strong> at startup the server loads CrewAI and runs one offline flow in the background (<code>AGENT_WARMUP</code>), and CrewAI's per-call token-count requests to OpenAI are switched off, so the first message after a restart takes about 3.5 s instead of 20+ s.</li>
 <li><strong>Trimmed tool results:</strong> the model reads orders without the image, email and full timeline; a list of orders shrinks from about 4,950 to 1,280 tokens.</li>
 <li><strong>Stable prompt prefix:</strong> fixed instructions first, the customer and date last, so OpenAI's prompt cache can reuse the long part.</li>
 <li><strong>Shorter history:</strong> the last 6 exchanges (<code>CHAT_HISTORY_TURNS</code>).</li>
@@ -346,14 +347,14 @@
 </tbody>
 </table>
 <p><strong>MCP servers.</strong> <code>python -m app.mcp_server orders</code> (13 order and cart tools) and <code>python -m app.mcp_server support</code> (FAQ search and escalation) offer the agents' own tool functions to any MCP client, such as Claude Desktop or Cursor. Each acts for one test profile (<code>--user u02</code>). The transfer tools, the escalation form and <code>record_answer</code> stay inside the crew.</p>
-<p><strong>CI.</strong> Every push runs ruff, mypy and pytest (176 tests), the frontend lint and build, and the Playwright API project, all without an OpenAI key. The live agent and UI projects run in <em>Live E2E (OpenAI)</em>, a workflow started by hand from the Actions tab that uses the <code>OPENAI_API_KEY</code> repository secret.</p>
+<p><strong>CI.</strong> Every push runs ruff, mypy and pytest (200 tests), the frontend lint and build, and the Playwright API project, all without an OpenAI key. The live agent and UI projects run in <em>Live E2E (OpenAI)</em>, a workflow started by hand from the Actions tab that uses the <code>OPENAI_API_KEY</code> repository secret.</p>
 
 <h2 id="demo">Demo script</h2>
 <p>Twelve messages in one conversation show every layer in about 10 minutes. Start the backend (<code>uvicorn app.main:app --reload --port 8000</code>) and the UI (<code>npm run dev</code>), open <code>http://localhost:3000</code> as Alex, and keep the Live Route on screen.</p>
 <ol>
 <li><strong>"Where is order NV558721?"</strong> → instant answer, 0 tokens. Point at: the Live Route still lights Order → orders.xlsx; no token badge.</li>
 <li><strong>"Return this item"</strong> → Order Agent uses the previous turn's order, sees it isn't delivered, says so plainly. Point at: chat memory, and the honest "not delivered yet" rule.</li>
-<li><strong>"Is my order on the way?"</strong> → <code>list_my_orders</code>, picks the order furthest along. Point at: the token badge (about 6.5k · 3 calls).</li>
+<li><strong>"Is my order on the way?"</strong> → <code>list_my_orders</code>, picks the order furthest along. Point at: the Order Agent lights at once (fast routing) and the token badge (about 5.9k · 2 calls).</li>
 <li><strong>"Cancel NV561230"</strong> → refused: it has shipped; offers refuse-delivery / return instead (409 handled by the agent).</li>
 <li><strong>"Add Sonora Wireless Earbuds to my cart"</strong> → out of stock; substitute product cards from other brands.</li>
 <li><strong>"Add the first one"</strong> → appended to <code>cart.xlsx</code>; cart badge updates. Open the workbook to show the new row.</li>
