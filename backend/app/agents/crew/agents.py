@@ -83,6 +83,11 @@ def build_agents(llm: BaseLLM, log: RunLog) -> dict[str, Agent]:
             allow_delegation=False,  # routing is done with the transfer tools above
             cache=False,             # never reuse a tool result: "add it again" must add again
             max_iter=get_settings().agent_max_iter, verbose=False,
+            # CrewAI's context-window checks ask OpenAI's token-count endpoint before every LLM call and
+            # for every tool result: an extra HTTP request (about 0.4 s) each time. Our requests are a few
+            # thousand tokens (history capped at chat_history_turns, tool results trimmed by for_model),
+            # far below the model's window, so they never trigger: skip them.
+            respect_context_window=False, use_better_compaction=False,
         )
     return agents
 

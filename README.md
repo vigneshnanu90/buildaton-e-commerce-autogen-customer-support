@@ -42,6 +42,7 @@ Every reply reports its own OpenAI usage (`usage` in the chat response, shown on
 What keeps it down:
 
 - **Instant order status:** a plain status question with one order ID ("where is order NV558721?", "track NV558721") is answered straight from orders.xlsx. Anything more (return, cancel, change, tracking number, a complaint) goes to the agents. `QUICK_ORDER_STATUS=false` turns it off.
+- **Fast handoffs:** an obvious message (an order ID, "my order", "my cart", add to / remove from the cart, "a human", "… policy") goes straight to its specialist without the Managing Agent's LLM call; greetings, follow-ups, general questions and mixed messages still go through it, and the route still shows Managing → specialist (`FAST_ROUTING`). At startup the server loads CrewAI and runs one offline flow in the background (`AGENT_WARMUP`), and CrewAI's per-call token-count requests are switched off. "Is my order on the way?": about 2 s instead of 4 s, and the first message after a restart about 3.5 s instead of 20+ s.
 - **Trimmed tool results:** the model reads an order without the image, email or full timeline (a list of orders gets only the key fields). The UI cards still get the full record.
 - **Stable prompt prefix:** the fixed instructions come first and the per-customer, per-day context last, so OpenAI's prompt cache can reuse the long part.
 - **Shorter history:** the last 6 exchanges (`CHAT_HISTORY_TURNS`).

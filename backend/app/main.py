@@ -66,6 +66,11 @@ async def lifespan(_: FastAPI):
     except Exception:
         log.exception("FAQ vector index not built; search falls back to keywords until it is")
     settings = get_settings()
+    if settings.use_agents and settings.agent_warmup:
+        # in the background: the API answers right away, and the first chat message doesn't pay for
+        # loading CrewAI (see app/agents/warmup.py)
+        from app.agents.warmup import warm_up_logged
+        asyncio.get_running_loop().run_in_executor(None, warm_up_logged)
     if settings.gmail_enabled and not re.fullmatch(r"[a-zA-Z]{16}", settings.gmail_app_password.replace(" ", "")):
         log.warning("GMAIL_APP_PASSWORD doesn't look like a Gmail app password (16 letters). Gmail refuses the "
                     "normal account password: create one at https://myaccount.google.com/apppasswords "

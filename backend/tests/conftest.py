@@ -16,6 +16,7 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setenv("RATE_LIMIT_CHAT_PER_MIN", "0")  # tests send many messages; test_hardening turns it on
     monkeypatch.setenv("RATE_LIMIT_UPLOADS_PER_MIN", "0")
     monkeypatch.setenv("SAFETY_MODERATION", "false")
+    monkeypatch.setenv("FAST_ROUTING", "false")  # scripted agent tests start with the Managing Agent's handoff call
     monkeypatch.setenv("SAMPLE_DATES_FOLLOW_TODAY", "false")  # tests check the sample dates as written
     get_settings.cache_clear()
     from app.main import app

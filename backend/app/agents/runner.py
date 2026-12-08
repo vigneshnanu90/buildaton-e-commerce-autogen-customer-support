@@ -24,6 +24,7 @@ from pydantic import ValidationError
 
 from app.agents import streaming, usage
 from app.agents.crew import AGENT_LABEL, MANAGING, RunLog, Step, SupportFlow
+from app.agents.fast_route import fast_route
 from app.agents.suggestions import order_suggestions
 from app.agents.tools import CONVERSATION, TOOL_SOURCE
 from app.config import get_settings
@@ -278,7 +279,9 @@ async def run_chat(req: ChatRequest, llm: BaseLLM | None = None, note: str = "",
             follow = streaming.follow(flow.agent_ids, lambda text: emit({"type": "delta", "text": text}))
         with follow, usage.count_into(flow.log):
             # bounded: a hung LLM call raises TimeoutError, which chat_service turns into the rules fallback
-            await asyncio.wait_for(flow.kickoff_async(inputs={"message": message, "history": history}),
+            routed_to = fast_route(req.message) if get_settings().fast_routing else None
+            await asyncio.wait_for(flow.kickoff_async(inputs={"message": message, "history": history,
+                                                              "routed_to": routed_to}),
                                    get_settings().chat_timeout_s)
     finally:
         CONVERSATION.reset(token)
