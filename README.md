@@ -94,7 +94,7 @@ To point the UI at the API, create `frontend/.env.local` with `NEXT_PUBLIC_USE_M
   npm run report           # regenerates TEST_REPORT.md
   ```
 
-- **Latest run (Dec 8, 2026):** 149/149 pytest; 139/139 Playwright (api, live agents, ui). The suite runs with `QUICK_ORDER_STATUS=false` so its "Where is order NV…?" cases test the agents; the instant answer is covered by `backend/tests/test_tokens.py`.
+- **Latest run (Dec 8, 2026):** 158/158 pytest (including streaming and concurrent token counting); ruff and mypy clean. Last full Playwright run: 139/139 (api, live agents, ui) at commit `12a40cf`; since then the `api` project (now with the streaming endpoint) passes in CI and the new mocked-stream UI test passes locally. The suite runs with `QUICK_ORDER_STATUS=false` so its "Where is order NV…?" cases test the agents; the instant answer is covered by `backend/tests/test_tokens.py`.
 - **Backend unit/integration tests:** `cd backend && pytest` (no API key needed; the agent tests replay scripted model replies).
 - **Backend lint and types:** `cd backend && pip install -r requirements-dev.txt && ruff check . && mypy`.
 - **CI:** [.github/workflows/ci.yml](.github/workflows/ci.yml) runs on every push and pull request: ruff, mypy and pytest for the backend, frontend lint and build, and the Playwright `api` project. None of them needs an OpenAI key. The live-agent and UI projects need the key, so run them locally.
