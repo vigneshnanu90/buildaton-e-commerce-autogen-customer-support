@@ -10,9 +10,13 @@ UI (Next.js) ──► FastAPI ──► safety gate ──┬─► instant ord
                                                                 └─► Support Agent → FAQ knowledge base (RAG, ChromaDB) · Gmail escalation
 ```
 
-![Architecture](docs/architecture/architecture.png)
+![Architecture overview: five layers and the escalation flow](docs/architecture/overview.png)
 
-The diagram is drawn from [docs/architecture/architecture.html](docs/architecture/architecture.html) (1920×1080; screenshot it at 2× to refresh the PNG).
+**The deep dive:** every step, guardrail and measured number is in the detailed diagram below.
+
+![Detailed architecture](docs/architecture/architecture.png)
+
+Both diagrams are drawn from HTML: [overview.html](docs/architecture/overview.html) and [architecture.html](docs/architecture/architecture.html). They're 1920×1080; screenshot them at 2× to refresh the PNGs.
 
 For a step-by-step walk through every happy and unhappy path the backend handles (with a demo script), see the [backend end-to-end demo guide](docs/architecture/backend-e2e-demo-guide.html).
 
@@ -41,6 +45,20 @@ What keeps it down:
 - **Trimmed tool results:** the model reads an order without the image, email or full timeline (a list of orders gets only the key fields). The UI cards still get the full record.
 - **Stable prompt prefix:** the fixed instructions come first and the per-customer, per-day context last, so OpenAI's prompt cache can reuse the long part.
 - **Shorter history:** the last 6 exchanges (`CHAT_HISTORY_TURNS`).
+
+## MCP servers
+
+The agents' tools are also offered as two [Model Context Protocol](https://modelcontextprotocol.io) servers. Any MCP client can use them: Claude Desktop, Cursor, the MCP Inspector, or another agent framework.
+
+- **`orders`:** the Order Agent's 13 tools (orders, cart, catalog, substitutes).
+- **`support`:** FAQ search (hybrid RAG) and escalation to a human by email.
+
+```powershell
+cd backend
+python -m app.mcp_server orders --user u02     # stdio; --transport streamable-http --port 8765 for HTTP
+```
+
+See [backend/README.md](backend/README.md#mcp-servers) for the client config and what's left out.
 
 ## Sample data dates
 
@@ -94,7 +112,7 @@ To point the UI at the API, create `frontend/.env.local` with `NEXT_PUBLIC_USE_M
   npm run report           # regenerates TEST_REPORT.md
   ```
 
-- **Latest run (Dec 8, 2026):** 158/158 pytest (including streaming and concurrent token counting); ruff and mypy clean. Last full Playwright run: 139/139 (api, live agents, ui) at commit `12a40cf`; since then the `api` project (now with the streaming endpoint) passes in CI and the new mocked-stream UI test passes locally. The suite runs with `QUICK_ORDER_STATUS=false` so its "Where is order NV…?" cases test the agents; the instant answer is covered by `backend/tests/test_tokens.py`.
+- **Latest run (Dec 8, 2026):** 165/165 pytest (including streaming, concurrent token counting and the MCP servers); ruff and mypy clean. Last full Playwright run: 139/139 (api, live agents, ui) at commit `12a40cf`; since then the `api` project (now with the streaming endpoint) passes in CI and the new mocked-stream UI test passes locally. The suite runs with `QUICK_ORDER_STATUS=false` so its "Where is order NV…?" cases test the agents; the instant answer is covered by `backend/tests/test_tokens.py`.
 - **Backend unit/integration tests:** `cd backend && pytest` (no API key needed; the agent tests replay scripted model replies).
 - **Backend lint and types:** `cd backend && pip install -r requirements-dev.txt && ruff check . && mypy`.
 - **CI:** [.github/workflows/ci.yml](.github/workflows/ci.yml) runs on every push and pull request: ruff, mypy and pytest for the backend, frontend lint and build, and the Playwright `api` project. None of them needs an OpenAI key. The live-agent and UI projects need the key, so run them locally.

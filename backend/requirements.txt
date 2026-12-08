@@ -8,6 +8,7 @@ openpyxl>=3.1
 # multi-agent (Managing / Order / Support agents): CrewAI agents, crews and a flow, on OpenAI.
 # (The earlier AutoGen version is kept on the backup/autogen-implementation branch.)
 crewai==1.15.50
+mcp==1.30.0  # MCP servers for the agent tools (app/mcp_server.py); also a CrewAI dependency
 
 # FAQ RAG: vector store + BM25 keyword index (hybrid retrieval); OpenAI embeddings (openai comes with crewai)
 chromadb==1.5.9

@@ -10,14 +10,17 @@ JSON string: the data on success, or {"error": "..."} that the agent can explain
     support.py  Support Agent: FAQ RAG and Gmail escalation
 """
 
+from collections.abc import Callable
+
 from .cart import add_to_cart, find_substitutes, list_products, remove_from_cart, set_cart_quantity, view_cart
 from .common import CONVERSATION, for_model
 from .orders import cancel_order, delete_order, find_orders, get_order, list_my_orders, place_order, update_shipping_address
 from .support import escalate_to_human, record_answer, search_faqs, show_escalation_form
 
-ORDER_TOOLS = [get_order, list_my_orders, find_orders, place_order, update_shipping_address, cancel_order, delete_order,
-               view_cart, list_products, find_substitutes, add_to_cart, set_cart_quantity, remove_from_cart]
-SUPPORT_TOOLS = [search_faqs, record_answer, show_escalation_form, escalate_to_human]
+ORDER_TOOLS: list[Callable[..., str]] = [
+    get_order, list_my_orders, find_orders, place_order, update_shipping_address, cancel_order, delete_order,
+    view_cart, list_products, find_substitutes, add_to_cart, set_cart_quantity, remove_from_cart]
+SUPPORT_TOOLS: list[Callable[..., str]] = [search_faqs, record_answer, show_escalation_form, escalate_to_human]
 
 # Which data source each tool uses (shown in the UI's "Behind the reply" trace).
 TOOL_SOURCE = {

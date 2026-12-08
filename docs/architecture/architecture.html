@@ -59,6 +59,11 @@
 
   /* row 3 */
   .lane3 > .box { flex: 1; }
+  .lane3 > #d4 { flex: 2.1; border-style: dashed; }
+  .chain { display: flex; align-items: stretch; gap: 6px; margin-top: 3px; }
+  .chain > div { flex: 1; background: #fff; border: 1.5px solid var(--rose-b); border-radius: 7px; padding: 4px 7px; font-size: 13.4px; line-height: 1.25; }
+  .chain > div b { display: block; font-size: 14.2px; }
+  .chain > i { align-self: center; font-style: normal; font-weight: 700; color: var(--rose-b); }
 
   /* bottom cards */
   .cards { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
@@ -123,7 +128,7 @@
 
   <!-- 3. Data -->
   <section class="band">
-    <div class="label"><div class="ico">🗄️</div><div class="t">Data Stores &amp; Channels</div><div class="s">Integration layer<br>(per-file locks, atomic saves)</div></div>
+    <div class="label"><div class="ico">🗄️</div><div class="t">Data Stores &amp; Escalation</div><div class="s">Integration layer<br>(per-file locks, atomic saves)</div></div>
     <div class="lane lane3">
       <div class="box blue" id="d1"><h3><span class="num">9</span>orders.xlsx</h3>
         <ul><li>orders of 10 customers · timelines</li><li>catalog: <b>200 products</b>, brand, stock</li><li>sample dates <b>follow today</b> (moved daily)</li></ul></div>
@@ -131,8 +136,12 @@
         <ul><li>one cart per customer (<code>user_id</code>)</li><li>add = row <b>appended</b>, remove = deleted</li><li>cart_log: full history</li></ul></div>
       <div class="box teal" id="d3"><h3>FAQ docs → ChromaDB + BM25</h3>
         <ul><li>50 FAQs (7 .md files) + learned_faq.md</li><li>text-embedding-3-small vectors</li><li>shared index, re-synced on change</li></ul></div>
-      <div class="box rose" id="d4"><h3>escalations.xlsx + Gmail SMTP</h3>
-        <ul><li>tickets · uploaded files (<code>uploads/</code>)</li><li>email with the photos / PDFs attached</li><li>1 ticket per issue per 24 h · no creds → “queued”</li></ul></div>
+      <div class="box rose" id="d4"><h3><span class="num">E</span>Escalation to a human (external flow)</h3>
+        <div class="chain">
+          <div><b>🎫 Ticket</b>escalations.xlsx · 1 per issue per 24 h</div><i>→</i>
+          <div><b>✉️ Gmail SMTP</b>to the support team, with the photos / PDFs (<code>uploads/</code>)</div><i>→</i>
+          <div><b>✅ Ticket ID</b>shown in chat · reply by email ≤ 24 h · no creds → “queued”</div>
+        </div></div>
     </div>
   </section>
 
@@ -144,7 +153,7 @@
       <li>Changes only through tools · unknown facts → escalation</li></ul></div>
     <div class="card purple"><h4>🔀 Agent Orchestration</h4><ul>
       <li><code>await flow.kickoff_async()</code> per message</li>
-      <li>Handoffs = transfer tools + Flow router</li>
+      <li>Handoffs = transfer tools + Flow router · tools also served over <b>MCP</b></li>
       <li>Steps &amp; reply text streamed live (SSE) · turn &amp; iteration caps</li></ul></div>
     <div class="card rose"><h4>💸 Token use (per reply)</h4><ul>
       <li>Counted per request (ContextVar): overlapping replies stay separate</li>
@@ -154,7 +163,7 @@
       <li>hit@3 100% · MRR 0.965 · RAGAS faithfulness 0.866</li>
       <li>Exact keyword matches kept as related FAQs</li></ul></div>
     <div class="card green"><h4>✅ Quality &amp; Config</h4><ul>
-      <li>158/158 pytest · 139/139 Playwright e2e · ruff + mypy in CI</li>
+      <li>165/165 pytest · 139/139 Playwright e2e · ruff + mypy in CI</li>
       <li>Models, limits &amp; RAG settings from <code>.env</code></li>
       <li>CrewAI telemetry off · Gmail off in tests</li></ul></div>
   </section>
@@ -216,7 +225,7 @@
   drop(B.b7a, 0.3, B.d1, y1);   // Order Agent -> orders.xlsx
   drop(B.b7a, 0.7, B.d2, y2);   // Order Agent -> cart.xlsx
   drop(B.b7b, 0.3, B.d3, y1);   // Support Agent -> FAQ store
-  drop(B.b7b, 0.7, B.d4, y2);   // Support Agent -> escalations + Gmail
+  drop(B.b7b, 0.7, B.d4, y2);   // Support Agent -> escalation (ticket, Gmail)
   // flow result -> 9 (reply back to UI), dashed
   { const f = B.flow, n = B.b9; wire([[f.r - 40, f.t], [f.r - 40, n.b + gap]], { dash: true, label: "ChatResponse", at: 0, dx: -125, dy: -10 }); }
   document.body.dataset.ready = "1";

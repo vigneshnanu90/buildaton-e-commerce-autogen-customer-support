@@ -33,6 +33,7 @@ backend/
     config.py          settings from env / .env
     errors.py          NotFoundError, ConflictError (+ OutOfStockError, DuplicateEscalationError), InvalidUploadError, ...
     users.py           the 10 test profiles and the per-request current user (ContextVar)
+    mcp_server.py      the agent tools as MCP servers ("orders", "support") for outside MCP clients
     seed.py            sample data: orders and carts for every profile (Alex's match the UI's mock data)
     catalog_seed.py    the 200-product catalog (brands, product types, stock)
     schemas/           Pydantic models = frontend/src/lib/types.ts
@@ -223,6 +224,50 @@ Check which one is active at `GET /api/chat/engine`.
 The tests in `tests/test_agents.py` run the real CrewAI agents, crews, flow, handoffs, tools and xlsx writes with `ScriptedLLM`, a CrewAI `BaseLLM` that replays scripted model replies (tool calls and texts), so they need no API key and cost nothing.
 
 CrewAI's anonymous telemetry and trace upload are switched off in `app/agents/crew/__init__.py` (`CREWAI_DISABLE_TELEMETRY=true`, `CREWAI_TRACING_ENABLED=false`, unless set in the environment).
+
+## MCP servers
+
+[app/mcp_server.py](app/mcp_server.py) offers the same tool functions the agents call as two Model Context Protocol servers, built with the official `mcp` SDK (FastMCP). The tool names, descriptions and input schemas come from the functions themselves, so the MCP tools and the agents' tools can't drift apart.
+
+| Server | Tools |
+|---|---|
+| `orders` | `get_order`, `list_my_orders`, `find_orders`, `place_order`, `update_shipping_address`, `cancel_order`, `delete_order`, `view_cart`, `list_products`, `find_substitutes`, `add_to_cart`, `set_cart_quantity`, `remove_from_cart` |
+| `support` | `search_faqs` (hybrid RAG), `escalate_to_human` (ticket + Gmail) |
+
+These tools are left out on purpose:
+- **The transfer tools:** handoffs only make sense inside the crew.
+- **`show_escalation_form`:** it's a form in NovaShop's own chat UI.
+- **`record_answer`:** it writes to the FAQ knowledge base, which only the Support Agent's checked flow may do.
+
+**Who the tools act for:** each server acts for one test profile (`--user u01` … `u10`, default `u01`), the same way `X-User-Id` does in the API. This is a local demo, not authentication. Results are the same trimmed JSON the agents read.
+
+**Running a server:**
+
+```powershell
+cd backend
+python -m app.mcp_server orders --user u02                          # stdio
+python -m app.mcp_server support --transport streamable-http --port 8765
+```
+
+**Claude Desktop** (`claude_desktop_config.json`). Use the venv's Python and your own path. The server switches to `backend/` itself, so `.env` and `data/` are found:
+
+```json
+{
+  "mcpServers": {
+    "novashop-orders": {
+      "command": "C:/path/to/backend/.venv/Scripts/python.exe",
+      "args": ["-m", "app.mcp_server", "orders", "--user", "u01"],
+      "env": { "PYTHONPATH": "C:/path/to/backend" }
+    }
+  }
+}
+```
+
+**Tests:** [tests/test_mcp_server.py](tests/test_mcp_server.py) calls both servers through a real MCP client session. It checks:
+- the tool lists and schemas;
+- per-profile isolation (another customer's order is not found; cart changes stay in that profile's cart);
+- FAQ search and escalation;
+- the `python -m app.mcp_server` command over stdio.
 
 ## FAQ knowledge base (RAG)
 
