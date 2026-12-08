@@ -90,6 +90,10 @@ class Settings(BaseSettings):
         return self.resolved_data_dir / "orders.xlsx"
 
     @property
+    def customers_path(self) -> Path:
+        return self.resolved_data_dir / "customers.xlsx"
+
+    @property
     def cart_path(self) -> Path:
         return self.resolved_data_dir / "cart.xlsx"
 

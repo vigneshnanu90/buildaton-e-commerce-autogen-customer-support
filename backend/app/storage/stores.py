@@ -13,6 +13,12 @@ ORDERS_SCHEMA = {
     "catalog": ["product_id", "name", "image", "price", "category", "description", "brand", "product_type", "stock"],
 }
 
+CUSTOMERS_SCHEMA = {
+    # the customer profiles (test users): the app reads them from here, and profile edits are saved here.
+    # email links a customer to their orders and tickets, so it is fixed.
+    "customers": ["user_id", "name", "email", "city", "address", "avatar", "created_at", "updated_at"],
+}
+
 CART_SCHEMA = {
     # current cart contents, one cart per test profile (user_id): adding a new product appends a row
     "cart": ["item_id", "product_id", "name", "image", "price", "quantity", "added_at", "updated_at", "user_id"],
@@ -38,6 +44,10 @@ SAFETY_SCHEMA = {
 
 def orders_store() -> XlsxStore:
     return XlsxStore(get_settings().orders_path, ORDERS_SCHEMA)
+
+
+def customers_store() -> XlsxStore:
+    return XlsxStore(get_settings().customers_path, CUSTOMERS_SCHEMA)
 
 
 def cart_store() -> XlsxStore:
