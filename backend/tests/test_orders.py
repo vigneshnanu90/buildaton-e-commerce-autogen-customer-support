@@ -103,3 +103,20 @@ def test_cancel_refunds_and_shipping_adds_tracking(client):
     assert o["status"] == "cancelled" and o["payment_status"] == "refunded"
     o = client.post("/api/orders", json={"product_id": "P-1005", "payment_method": "Cash on delivery"}).json()
     assert o["payment_status"] == "pending" and o["product_description"].startswith("Portable")
+
+
+def test_list_my_orders_puts_the_order_furthest_along_first(client):
+    """'Where's my order?' means the open order furthest along: the tool marks it, so the agent doesn't
+    have to compare statuses and dates itself."""
+    import json
+
+    from app.agents.tools import for_model, list_my_orders
+
+    orders = json.loads(for_model(list_my_orders()))
+    assert orders[0]["order_id"] == "NV558721" and orders[0]["status"] == "out_for_delivery"
+    assert orders[0]["furthest_along"] is True
+    assert sum(1 for o in orders if o.get("furthest_along")) == 1
+    open_ = [o["status"] for o in orders if o["status"] in ("placed", "processing", "shipped", "out_for_delivery")]
+    assert [o["status"] for o in orders[:len(open_)]] == open_  # open orders first
+    rank = {"placed": 0, "processing": 1, "shipped": 2, "out_for_delivery": 3}
+    assert [rank[s] for s in open_] == sorted((rank[s] for s in open_), reverse=True)  # furthest along first
