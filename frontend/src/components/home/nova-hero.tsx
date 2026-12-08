@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { MessageCircle, MousePointerClick, Package, RotateCcw, ShoppingCart, Truck } from "lucide-react";
 import { useChat, useUser } from "@/components/providers";
 import type { HeroScene } from "@/components/three/nova-scene";
@@ -14,6 +14,16 @@ const QUICK_ACTIONS = [
 
 const d = (s: string) => ({ "--d": s }) as React.CSSProperties;
 
+const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
+const subscribeReducedMotion = (onChange: () => void) => {
+  const mq = window.matchMedia(REDUCED_MOTION);
+  mq.addEventListener("change", onChange);
+  return () => mq.removeEventListener("change", onChange);
+};
+/** The visitor's "reduce motion" setting (false while server rendering). */
+const useReducedMotion = () =>
+  useSyncExternalStore(subscribeReducedMotion, () => window.matchMedia(REDUCED_MOTION).matches, () => false);
+
 /** Full-bleed hero over the three.js parcel scene. Quick actions open the docked chat and send the question. */
 export function NovaHero({ stats }: { stats: { k: string; v: string }[] }) {
   const { user } = useUser();
@@ -21,23 +31,25 @@ export function NovaHero({ stats }: { stats: { k: string; v: string }[] }) {
   const ask = (prompt: string) => { setDrawerOpen(true); send(prompt); };
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sectionRef = useRef<HTMLElement>(null);
-  const [webgl, setWebgl] = useState(true);
+  const reducedMotion = useReducedMotion();
+  const [sceneFailed, setSceneFailed] = useState(false);
+  const webgl = !reducedMotion && !sceneFailed; // otherwise a static gradient
 
   useEffect(() => {
+    if (reducedMotion) return;
     let scene: HeroScene | null = null;
     let cancelled = false;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) { setWebgl(false); return; }
     // three.js is loaded on the client only, after first paint
     import("@/components/three/nova-scene")
       .then(({ mountHeroScene }) => { if (!cancelled && canvasRef.current) scene = mountHeroScene(canvasRef.current); })
-      .catch(() => setWebgl(false));
+      .catch(() => setSceneFailed(true));
     const onScroll = () => {
       const el = sectionRef.current;
       if (el && scene) scene.setScroll(Math.min(1, Math.max(0, -el.getBoundingClientRect().top / el.offsetHeight)));
     };
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => { cancelled = true; window.removeEventListener("scroll", onScroll); scene?.dispose(); };
-  }, []);
+  }, [reducedMotion]);
 
   return (
     <section ref={sectionRef} id="assistant" className="full-bleed relative -mt-6 overflow-hidden">

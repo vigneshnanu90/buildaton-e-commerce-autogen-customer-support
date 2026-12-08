@@ -6,6 +6,13 @@ import { tc } from "../../helpers/tc";
 
 test.beforeEach(() => resetData());
 
+/** Meaning-based search needs OpenAI embeddings. Without a key (e.g. GitHub CI) the API falls back to keyword
+ * search, so the tests that check meaning are skipped there; they run wherever backend/.env has the key. */
+async function needsOpenAIEmbeddings(request: import("@playwright/test").APIRequestContext) {
+  const health = await (await request.get("/api/health")).json();
+  test.skip(!String(health.faq?.embedder ?? "").startsWith("openai"), "needs OpenAI embeddings (no OPENAI_API_KEY)");
+}
+
 // ---- FAQ documents (RAG) ------------------------------------------------------------------------
 
 tc("API-FAQ-01", "List all FAQs from the documents", {
@@ -40,6 +47,7 @@ tc("API-FAQ-03", "Semantic (vector) search matches meaning, not just words", {
   type: "positive", req: ["REQ-API", "REQ-FAQ"],
   expected: "'how many days until I get my money back' -> top result is the refund-timing FAQ, with a similarity score, best first",
 }, async ({ request }) => {
+  await needsOpenAIEmbeddings(request);
   const hits = await (await request.get("/api/faqs", { params: { q: "how many days until I get my money back" } })).json();
   expect(hits[0].question).toMatch(/refund/i);
   const scores = hits.map((h: { score: number }) => h.score);
@@ -82,6 +90,7 @@ tc("API-FAQ-07", "The same question (reworded) is not saved twice", {
   type: "edge", req: ["REQ-API", "REQ-FAQ"],
   expected: "Second POST returns created=false with the existing FAQ; learned count stays 1",
 }, async ({ request }) => {
+  await needsOpenAIEmbeddings(request);
   const data = { question: "Do you offer student discounts?", answer: "No student discount yet.", category: "Payments" };
   const first = await (await request.post("/api/faqs", { data })).json();
   const second = await (await request.post("/api/faqs", { data: { ...data, question: "Do you have a student discount?" } })).json();

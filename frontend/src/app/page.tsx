@@ -30,13 +30,27 @@ export default function AssistantHome() {
   const { user } = useUser();
   const { count } = useCart();
   const [orders, setOrders] = useState<Order[] | null>(null);
-  const [focus, setFocus] = useState<Order | null>(null); // the order the last reply was about
 
   useEffect(() => {
     // Failures (backend down) are reported by the offline banner in the app shell.
-    setFocus(null);
     api.listOrders(user.email).then(setOrders).catch(() => {});
   }, [user.email]);
+
+  // The order the tracker follows: the latest reply about exactly one order, or the order picked with
+  // "View on tracker", whichever came last. Both are tied to the profile, so switching profiles resets it.
+  const [loadedCount] = useState(messages.length); // replies already on screen at load don't count
+  const replyFocus = (() => {
+    for (let i = messages.length - 1; i >= loadedCount; i--) {
+      const m = messages[i];
+      if (m.role !== "assistant") continue;
+      const cards = m.attachments?.filter((a) => a.type === "order") ?? [];
+      if (cards.length === 1 && cards[0].type === "order" && cards[0].order.timeline.length > 1) return { order: cards[0].order, at: i };
+    }
+    return null;
+  })();
+  const [picked, setPicked] = useState<{ order: Order; at: number; email: string } | null>(null);
+  const pickedNow = picked?.email === user.email ? picked : null;
+  const focus = pickedNow && (!replyFocus || pickedNow.at > replyFocus.at) ? pickedNow.order : replyFocus?.order ?? null;
 
   const tracked = focus ?? orders?.find(isMoving) ?? orders?.[0] ?? null;
 
@@ -55,21 +69,13 @@ export default function AssistantHome() {
     wasPending.current = pending;
   }, [pending]);
 
-  // The reply is about one order → the tracker shows that order (no scrolling).
-  const handled = useRef(messages.at(-1)?.id); // ignore whatever was already on screen at load
-  useEffect(() => {
-    const last = messages.at(-1);
-    if (!last || last.role !== "assistant" || last.id === handled.current) return;
-    handled.current = last.id;
-    const orders = last.attachments?.filter((a) => a.type === "order") ?? [];
-    if (orders.length === 1 && orders[0].type === "order" && orders[0].order.timeline.length > 1) setFocus(orders[0].order);
-  }, [messages]);
-
   // "View on tracker" on an order card in the chat: show that order on the road and glide there (user-initiated).
+  const latest = useRef({ count: messages.length, email: user.email });
+  useEffect(() => { latest.current = { count: messages.length, email: user.email }; });
   useEffect(() => {
     const onTrack = (e: Event) => {
       const order = (e as CustomEvent<Order>).detail;
-      setFocus(order);
+      setPicked({ order, at: latest.current.count, email: latest.current.email });
       requestAnimationFrame(() => requestAnimationFrame(() => scrollTrackerToOrder(order))); // after the tracker re-renders
     };
     window.addEventListener(TRACK_ORDER_EVENT, onTrack);
