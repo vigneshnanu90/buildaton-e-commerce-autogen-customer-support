@@ -35,6 +35,8 @@ class ScriptedLLM(BaseLLM):
         self.calls.append(messages if isinstance(messages, list) else [{"role": "user", "content": messages}])
         if not self._script:
             raise AssertionError("ScriptedLLM: the script ran out of responses")
+        # every call costs 100 prompt + 10 completion tokens, counted the way the real OpenAI client does
+        self._track_token_usage_internal({"prompt_tokens": 100, "completion_tokens": 10, "total_tokens": 110})
         return self._script.pop(0)
 
     async def acall(self, *args, **kwargs):

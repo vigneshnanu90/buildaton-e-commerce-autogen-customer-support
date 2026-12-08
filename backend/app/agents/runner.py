@@ -22,7 +22,7 @@ from crewai import LLM
 from crewai.llms.base_llm import BaseLLM
 from pydantic import ValidationError
 
-from app.agents import streaming
+from app.agents import streaming, usage
 from app.agents.crew import AGENT_LABEL, MANAGING, RunLog, Step, SupportFlow
 from app.agents.suggestions import order_suggestions
 from app.agents.tools import CONVERSATION, TOOL_SOURCE
@@ -276,7 +276,7 @@ async def run_chat(req: ChatRequest, llm: BaseLLM | None = None, note: str = "",
                     emit(event)
             flow.log.listener = on_step
             follow = streaming.follow(flow.agent_ids, lambda text: emit({"type": "delta", "text": text}))
-        with follow:
+        with follow, usage.count_into(flow.log):
             # bounded: a hung LLM call raises TimeoutError, which chat_service turns into the rules fallback
             await asyncio.wait_for(flow.kickoff_async(inputs={"message": message, "history": history}),
                                    get_settings().chat_timeout_s)

@@ -158,7 +158,34 @@ def test_agent_replies_report_token_usage(client):
     res = run("Where is order NV558721?", [
         call("transfer_to_order_agent"), call("get_order", order_id="NV558721"), text("It's on the way."),
     ])
-    assert res.usage is not None and res.usage.llm_calls >= 0   # scripted LLM: counted, values may be 0
+    assert res.usage is not None
+    assert (res.usage.llm_calls, res.usage.prompt_tokens, res.usage.total_tokens) == (3, 300, 330)
+
+
+class SlowScriptedLLM(ScriptedLLM):
+    """Replies after a pause, so two messages' LLM calls overlap."""
+
+    def call(self, *args, **kwargs):
+        time.sleep(0.3)
+        return super().call(*args, **kwargs)
+
+    async def acall(self, *args, **kwargs):
+        await asyncio.sleep(0.3)
+        return super().call(*args, **kwargs)
+
+
+def test_concurrent_replies_count_only_their_own_tokens(client):
+    """The LLM client is shared by all requests: one message's usage mustn't include another's calls."""
+    from app.agents.runner import run_chat
+    from app.schemas.chat import ChatRequest
+
+    llm = SlowScriptedLLM([text("Hello!"), text("Hi there!"), text("Hey!")])
+
+    async def both():
+        return await asyncio.gather(*(run_chat(ChatRequest(conversation_id=f"c{i}", message="hi"), llm=llm)
+                                      for i in range(3)))
+    for res in asyncio.run(both()):
+        assert res.usage is not None and (res.usage.llm_calls, res.usage.total_tokens) == (1, 110)
 
 
 def test_rules_replies_have_no_usage(client):
