@@ -162,6 +162,23 @@ def _attachment(tool: str, content: str):
 
 LIST_TOOLS = ("list_my_orders", "find_orders")
 
+# "Where's my order?": one order, no ID. The customer means the open order furthest along, so only its card
+# is shown, even when the reply also names another order (the prompt says not to, but the model sometimes
+# does: live E2E run #4). "my orders" (plural) and "my order history" still show the orders the reply names.
+_ONE_ORDER = re.compile(r"\b(?:my|the) (?:order|package|parcel|delivery)\b(?! history)", re.I)
+_ORDER_ID = re.compile(r"\bNV\d{6}\b", re.I)
+
+
+def _furthest_along(content: str) -> str | None:
+    """The card key of the order list_my_orders marked furthest_along, if any."""
+    try:
+        data = json.loads(content)
+    except json.JSONDecodeError:
+        return None
+    if not isinstance(data, list):
+        return None
+    return next((f"order:{o['order_id']}" for o in data if isinstance(o, dict) and o.get("furthest_along")), None)
+
 
 def _mentioned(order: Order, reply: str) -> bool:
     """Does the reply talk about this order (its ID, or most of its product name)?"""
@@ -180,7 +197,7 @@ def _suggestions(source: str | None, attachments: list) -> list[str]:
     return SUGGESTIONS.get(None if source == "router" else source, SUGGESTIONS[None])
 
 
-def _to_response(log: RunLog) -> ChatResponse:
+def _to_response(log: RunLog, message: str = "") -> ChatResponse:
     route: list[str] = []
     last_tool: str | None = None
     attachments: dict[str, Any] = {}  # one card per kind (orders by id); later results win
@@ -188,6 +205,7 @@ def _to_response(log: RunLog) -> ChatResponse:
     answered_from_faq = True
     listed: list[str] = []      # order cards that came from a list/search, not a single-order lookup
     deleted: set[str] = set()
+    furthest: str | None = None  # the order list_my_orders marked furthest_along
 
     for step in log.steps:
         if step.agent in AGENT_LABEL and (not route or route[-1] != step.agent):
@@ -196,6 +214,8 @@ def _to_response(log: RunLog) -> ChatResponse:
             last_tool = step.name
             if step.name == "record_answer":
                 answered_from_faq = _json(step.content).get("based_on") == "faq"
+            if step.name == "list_my_orders":
+                furthest = _furthest_along(step.content)
             if step.name == "delete_order" and _json(step.content).get("deleted"):
                 deleted.add(f"order:{_json(step.content)['order_id']}")
             for a in _attachment(step.name, step.content):
@@ -215,8 +235,12 @@ def _to_response(log: RunLog) -> ChatResponse:
     for key in deleted:  # no card for an order that no longer exists
         attachments.pop(key, None)
     if listed:  # from a list/search: show the orders the reply talks about, else the first three
-        keep = [k for k in listed if k in attachments and _mentioned(attachments[k].order, reply or "")]
-        keep = keep or [k for k in listed if k in attachments][:3]
+        if furthest in listed and furthest in attachments and _ONE_ORDER.search(message) \
+                and not _ORDER_ID.search(message):
+            keep = [furthest]  # "my order": just the one furthest along
+        else:
+            keep = [k for k in listed if k in attachments and _mentioned(attachments[k].order, reply or "")]
+            keep = keep or [k for k in listed if k in attachments][:3]
         for k in listed:
             if k not in keep:
                 attachments.pop(k, None)
@@ -285,7 +309,7 @@ async def run_chat(req: ChatRequest, llm: BaseLLM | None = None, note: str = "",
                                    get_settings().chat_timeout_s)
     finally:
         CONVERSATION.reset(token)
-    response = _to_response(flow.log)
+    response = _to_response(flow.log, req.message)
 
     await conversations.append(key, ("user", message), ("assistant", response.reply))
     return response

@@ -221,6 +221,22 @@ def test_list_cards_follow_the_reply(client):
     assert [a.order.order_id for a in res.attachments] == ["NV558721"]
 
 
+# The reply live E2E run #4 got for "Where's my order?": it names a second order, against the prompt.
+TWO_ORDER_REPLY = ("Your Travel Backpack order (NV558721) is currently out for delivery but running late. "
+                   "You also have your Bluetooth Speaker order shipping today and other orders in different stages.")
+
+
+def test_my_order_shows_only_the_order_furthest_along(client):
+    res = run("Where's my order?", [call("transfer_to_order_agent"), call("list_my_orders"), text(TWO_ORDER_REPLY)])
+    assert [a.order.order_id for a in res.attachments] == ["NV558721"]
+    assert "Bluetooth Speaker" in res.reply  # the reply itself is untouched
+
+
+def test_my_orders_plural_still_shows_the_orders_the_reply_names(client):
+    res = run("Show my orders", [call("transfer_to_order_agent"), call("list_my_orders"), text(TWO_ORDER_REPLY)])
+    assert [a.order.order_id for a in res.attachments] == ["NV558721", "NV547812"]
+
+
 def test_no_card_for_deleted_order(client):
     res = run("delete order NV512985", [
         call("transfer_to_order_agent"),

@@ -73,7 +73,8 @@ tc("AGT-CART-05", "Product that isn't sold: nothing is added", {
   const before = await cartRows();
   const r = await chat(request, newConversation("not-sold"), "Add a PlayStation 5 to my cart");
   expect(await cartRows()).toEqual(before);
-  expect(r.reply).toMatch(/not (available|in our|carry|sell|offer|find)|don.t (have|carry|sell|offer)|isn.t (available|in)|couldn.t find|no product|unavailable|can.t find|unable/i);
+  // up to two words may sit in between: "not currently available", "don't currently carry" (live run #4)
+  expect(r.reply).toMatch(/not (?:\w+ ){0,2}(available|in our|carry|sell|offer|find)|don.t (?:\w+ ){0,2}(have|carry|sell|offer)|isn.t (?:\w+ )?(available|in)|couldn.t find|no product|unavailable|can.t find|unable/i);
 });
 
 tc("AGT-CART-06", "Show the cart", {
